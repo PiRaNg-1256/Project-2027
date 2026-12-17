@@ -1,9 +1,9 @@
-import { Check, ChevronRight, Clapperboard, Minus, Pencil, Play, Plus, Shield, Square } from 'lucide-react';
+import { Check, ChevronRight, Clapperboard, Coins, Gift, Minus, Pencil, Play, Plus, Shield, Square } from 'lucide-react';
 import { useState } from 'react';
-import { HIDDEN, QUEST_XP, RANK_LEVEL, STATS, DailyItem } from '../lib/content';
+import { HIDDEN, QUEST_XP, RANK_LEVEL, STAT_COLOR, STATS, DailyItem } from '../lib/content';
 import {
-  activeRun, adLeft, applyScale, claimDaily, give, clearPenalty, completeHidden, completeQuest, dailyDone, DayLog,
-  isRestDay, protect, questDue, rerollHidden, setProgress, startTrial, State, streaks, target, today, toggleTimer, totals, trialReady,
+  activeRun, adLeft, applyScale, claimDaily, claimLogin, give, clearPenalty, completeHidden, completeQuest, dailyDone, DayLog,
+  isRestDay, LOGIN_REWARDS, loginStep, protect, questDue, rerollHidden, setProgress, startTrial, State, streaks, target, today, toggleTimer, totals, trialReady,
 } from '../lib/engine';
 import { buzz, sound } from '../lib/device';
 import { go, rewarded, toast, update, useGame } from '../lib/store';
@@ -60,10 +60,10 @@ function Objective({ item, log, locked, now }: { item: DailyItem; log?: DayLog; 
     if (value >= t && v < t) { sound('tick'); buzz('success'); } else buzz('tap');
   };
   return (
-    <div className={cx('obj', done && 'done')}>
+    <div className={cx('obj', done && 'done')} style={{ '--c': STAT_COLOR[item.stat] } as React.CSSProperties}>
       <div className="obj-top">
         <span className="obj-name">{done && <Check size={16} strokeWidth={2} className="obj-check" aria-hidden="true" />}{item.name}</span>
-        <span className="tag">{STATS[item.stat].short}</span>
+        <span className="tag tag-stat">{STATS[item.stat].short}</span>
         <span className="grow" />
         {item.kind === 'check' ? (
           <span className="obj-num"><b>{done ? 'Done' : 'Open'}</b></span>
@@ -105,6 +105,9 @@ function DailyQuest({ s, now }: { s: State; now: number }) {
   const rest = isRestDay(s, day);
   const xp = s.daily.length * 20 + 50;
   const boxes = s.premium.active ? 2 : 1;
+  const t = totals(s);
+  const urgent = !log?.cleared && !rest && s.daily.length > 0 && end - now < 3 * 3600e3;
+  const cleared = s.daily.filter(i => (log?.p[i.id] || 0) >= target(i, log)).length;
   return (
     <Win
       className="dq"
@@ -113,9 +116,10 @@ function DailyQuest({ s, now }: { s: State; now: number }) {
       meta={log?.trial ? 'Targets raised by half' : rest ? 'Rest day' : undefined}
       actions={<button type="button" className="icon-btn" aria-label="Edit daily quest" onClick={() => setEditing(true)}><Pencil size={16} strokeWidth={1.5} /></button>}
     >
-      <div className="dq-clock">
+      <div className={cx('dq-clock', urgent && 'urgent')}>
         <span className="dq-time num" aria-label={`${clock(end - now)} until reset`}>{clock(end - now)}</span>
-        <span className="t3 small">until reset</span>
+        <span className="t3 small grow">until reset</span>
+        {s.daily.length > 0 && <span className="dq-count num" aria-label={`${cleared} of ${s.daily.length} objectives done`}><b>{cleared}</b>/{s.daily.length}</span>}
       </div>
       {s.daily.length ? (
         <div className="obj-list">
@@ -136,12 +140,41 @@ function DailyQuest({ s, now }: { s: State; now: number }) {
           </>
         ) : (
           <>
-            <p className="dq-reward grow"><span className="mono">{xp} XP · 30 gold · {boxes} box{boxes > 1 ? 'es' : ''}</span></p>
-            <button type="button" className="btn btn-primary" disabled={!done} onClick={() => update((d, n) => claimDaily(d, n))}>Claim reward</button>
+            <p className="dq-reward grow">
+              <span className="mono">{xp} XP · 30 gold · {boxes} box{boxes > 1 ? 'es' : ''}</span>
+              {xp >= t.need - t.into && <span className="lvup-hint block">Clearing this levels you up to {t.level + 1}</span>}
+            </p>
+            <button type="button" className="btn btn-primary btn-claim" disabled={!done} onClick={() => update((d, n) => claimDaily(d, n))}>Claim reward</button>
           </>
         )}
       </footer>
+      {!log?.cleared && !rest && s.daily.length > 0 && (
+        <p className="dq-warn">[ Warning ] Leave the daily quest unfinished and the System issues a penalty.</p>
+      )}
       {editing && <DailyEditor onClose={() => setEditing(false)} />}
+    </Win>
+  );
+}
+
+/** 7-day track: one claim per day, missing a day restarts it. Shown until today's step is claimed. */
+function LoginTrack({ s, day }: { s: State; day: string }) {
+  const { step, claimed } = loginStep(s, day);
+  if (claimed) return null;
+  return (
+    <Win className="login" title="Daily login" meta={`Day ${step + 1} of 7`}>
+      <ol className="login-days">
+        {LOGIN_REWARDS.map((r, i) => (
+          <li key={i} className={cx(i < step && 'got', i === step && 'now', i === 6 && 'last')}>
+            <span className="login-d mono">{i + 1}</span>
+            {r.boxes ? <Gift size={18} strokeWidth={2} aria-hidden="true" /> : <Coins size={18} strokeWidth={2} aria-hidden="true" />}
+            <b className="num">{r.boxes ? `×${r.boxes}` : r.gold}</b>
+          </li>
+        ))}
+      </ol>
+      <div className="win-body row wrap">
+        <p className="t3 small grow">Come back tomorrow for day {step === 6 ? 1 : step + 2}. Miss a day and the track starts over.</p>
+        <button type="button" className="btn btn-primary btn-claim" onClick={() => update((d, n) => claimLogin(d, n))}>Claim</button>
+      </div>
     </Win>
   );
 }
@@ -261,6 +294,7 @@ export function Today() {
       <Voice text={v.text} tone={v.danger ? 'danger' : undefined} />
       <div className="today">
         <div className="col">
+          <LoginTrack s={s} day={day} />
           {s.penalty && <Penalty s={s} />}
           {s.scale && (
             <Win tone="accent" title={s.scale.dir > 0 ? 'The System raises the bar' : 'The System lowers the bar'}

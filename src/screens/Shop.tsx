@@ -2,7 +2,7 @@ import { Check, Clapperboard, Lock, Plus, Shield, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CAN_BUY, PRIVACY_URL } from '../lib/config';
 import { SHOP, THEMES } from '../lib/content';
-import { adLeft, buy, openBox, shieldCap, spend, today, totals, uid } from '../lib/engine';
+import { adLeft, BOX_ODDS, buy, openBox, shieldCap, spend, today, totals, uid } from '../lib/engine';
 import { buyPlan, Plan, plans, restore } from '../lib/money';
 import { rewarded, setPremium, toast, update, useGame } from '../lib/store';
 import { BoxArt, cx, Empty, fmt, Sheet, Win } from '../ui/kit';
@@ -112,7 +112,7 @@ export function Shop() {
             <BoxArt opening={opening} />
             <div className="stack-s grow">
               <p><b className="inv-n num">{s.inv.boxes}</b> <span className="t2">random box{s.inv.boxes === 1 ? '' : 'es'}</span></p>
-              <p className="t3 small">Gold, XP or a streak shield. One for every daily clear.</p>
+              <p className="t3 small">One for every daily clear. Odds: {BOX_ODDS.slice().reverse().map(o => <span key={o.tier} className={'odds odds-' + o.tier}>{o.tier} {Math.round(o.p * 100)}%</span>)}</p>
               <div className="row wrap">
                 <button type="button" className="btn btn-primary btn-sm" disabled={s.inv.boxes < 1 || opening} onClick={open}>Open a box</button>
                 {adLeft(s, 'box', day) > 0 && (
@@ -183,7 +183,7 @@ export function Shop() {
               );
             })}
           </ul>
-          <p className="win-body t3 small">Rank follows your rank: grey at E, gold at S.</p>
+          <p className="win-body t3 small">Rank badges keep their own colors. Penalties turn everything red.</p>
         </Win>
 
         {!s.premium.active && (

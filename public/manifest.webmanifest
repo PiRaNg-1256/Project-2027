@@ -44,8 +44,8 @@
       "purpose": "any"
     }
   ],
-  "name": "Awaken",
-  "short_name": "Awaken",
+  "name": "Project 2027",
+  "short_name": "Project 2027",
   "start_url": "./",
   "display": "standalone",
   "theme_color": "#0b0d14"

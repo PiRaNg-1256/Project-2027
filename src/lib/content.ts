@@ -22,6 +22,10 @@ export const STATS: Record<Stat, { name: string; short: string; desc: string }> 
   cha: { name: 'Charisma', short: 'CHA', desc: 'People, communication, presence' },
 };
 export const STAT_KEYS = Object.keys(STATS) as Stat[];
+export const STAT_COLOR: Record<Stat, string> = {
+  str: '#ff6b4a', agi: '#34d399', vit: '#f472b6', int: '#4cc9ff', per: '#a78bfa', cha: '#fbbf24',
+};
+export const TIER_COLOR = { common: '#9aa4b8', rare: '#4cc9ff', epic: '#b26bff', legendary: '#ffb020' } as const;
 
 export const RANKS: Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
 /** Level a player must reach before the System offers the trial for that rank. */
@@ -74,6 +78,8 @@ export const LIBRARY: Lib[] = [
 const lib = (name: string) => LIBRARY.find(i => i.name === name)!;
 
 export const PATHS: { id: string; name: string; blurb: string; title: string; items: Lib[] }[] = [
+  { id: 'hunter', name: 'Hunter', blurb: '100 push-ups, 100 sit-ups, 100 squats and a 10 km run. Every day', title: 'Strength training',
+    items: [['Push-ups', 100], ['Sit-ups', 100], ['Squats', 100], ['Run', 10]].map(([n, t]) => ({ ...lib(n as string), target: t as number })) },
   { id: 'warrior', name: 'Warrior', blurb: 'Bodyweight training and a daily run', title: 'Body training',
     items: ['Push-ups', 'Sit-ups', 'Squats', 'Run'].map(lib) },
   { id: 'scholar', name: 'Scholar', blurb: 'Reading, study and a walk to clear the head', title: 'Mind training',
@@ -146,8 +152,8 @@ export const ECHO_TIERS = [
 ];
 
 export const THEMES: { id: string; name: string; accent: string | null; cost: number; premium?: boolean }[] = [
-  { id: 'rank', name: 'Rank', accent: null, cost: 0 },
-  { id: 'ash', name: 'Ash', accent: '#d9dce3', cost: 600 },
+  { id: 'rank', name: 'System blue', accent: '#4cc9ff', cost: 0 },
+  { id: 'ash', name: 'Frost', accent: '#9ef0ff', cost: 600 },
   { id: 'jade', name: 'Jade', accent: '#3fc7a4', cost: 800 },
   { id: 'ember', name: 'Ember', accent: '#ff7a45', cost: 800 },
   { id: 'crimson', name: 'Crimson gate', accent: '#ff5d6c', cost: 0, premium: true },

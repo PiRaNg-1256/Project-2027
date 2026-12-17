@@ -1,6 +1,6 @@
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { CAN_BUY, native, platform, PRIVACY_URL } from '../lib/config';
+import { APP_NAME, CAN_BUY, native, platform, PRIVACY_URL } from '../lib/config';
 import { PENALTIES } from '../lib/content';
 import { askNotifications, shareFile } from '../lib/device';
 import { fresh, Settings as S, State, today } from '../lib/engine';
@@ -26,7 +26,7 @@ export function Settings() {
 
   const exportData = async () => {
     try {
-      await shareFile(`awaken-backup-${today(s, Date.now())}.json`, JSON.stringify({ t: Date.now(), s }), 'application/json');
+      await shareFile(`project-2027-backup-${today(s, Date.now())}.json`, JSON.stringify({ t: Date.now(), s }), 'application/json');
     } catch { toast('[ Export cancelled. ]'); }
   };
   const importData = async (f: File) => {
@@ -35,7 +35,7 @@ export function Settings() {
       const st = (raw?.s ?? raw) as State;
       if (st?.v !== 1 || !st.player || !Array.isArray(st.awards)) throw new Error();
       setIncoming(st);
-    } catch { toast('[ That file is not an Awaken backup. ]'); }
+    } catch { toast(`[ That file is not a ${APP_NAME} backup. ]`); }
   };
   const remind = async (k: 'remindAt' | 'warnAt', on: boolean, value: string) => {
     if (on && native && !(await askNotifications())) return toast('[ Notifications are off for this app in system settings. ]');

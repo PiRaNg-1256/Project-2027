@@ -1,6 +1,6 @@
-# Awaken
+# Project 2027
 
-A daily-discipline app built around a "System": it issues a daily quest, tracks stats and levels, hands out a penalty quest when you miss a day, and ranks you from E to S. One codebase (React + Capacitor) runs on Android phones and tablets, iPhone and iPad, and the web. All data stays on the device.
+A daily-discipline app built around a "System" in the style of hunter-and-dungeon anime: it issues a daily quest, tracks stats and levels, hands out a penalty quest when you miss a day, and ranks you from E to S. One codebase (React + Capacitor) runs on Android phones and tablets, iPhone and iPad, and the web. All data stays on the device.
 
 ## What is in it
 
@@ -10,7 +10,8 @@ A daily-discipline app built around a "System": it issues a daily quest, tracks 
 - **Ranks E to S**: levels unlock a Rank Trial day (targets ×1.5); clear it to rank up. Job assigned at level 10 from your top stat.
 - **Hidden quests** (small real-world challenges), **side quests** (one-time or weekly repeating, XP by rank), **gates** (big goals broken into steps).
 - **Instant dungeon**: focus timer with a lockdown mode (screen stays on, leaving the app fails the run, +20% XP).
-- **Random boxes, gold, shop, real-life rewards vault, themes**, achievements that unlock titles, **echoes** (habits kept 21+ days become sigils).
+- **7-day login track**: gold and boxes that grow toward a day-7 chest. Miss a day and it restarts.
+- **Random boxes with rarities** (common 65%, rare 25%, epic 8%, legendary 2%, shown in the shop), gold, shop, real-life rewards vault, themes, achievements that unlock titles, **echoes** (habits kept 21+ days become sigils).
 - **Records**: XP chart, clear heatmap, condition log (energy, mood, sleep) and insights (best weekday, sleep vs clear rate, weakest objective, rank forecast). Weekly report.
 - **Player license**: a shareable 1080×1350 card.
 - Notifications (morning reminder, evening warning, dungeon end), haptics, sound, reduced motion, backup export and import.
@@ -65,8 +66,8 @@ In Xcode: set your team under Signing & Capabilities, then **Product > Archive**
 
 ## Before the first store upload (only you can do these)
 
-1. **App id.** `app.awaken.system` is a placeholder, and it cannot change after the first Play upload. Pick a reverse domain you control (for example `com.yourstudio.awaken`) and set it in three places: `appId` in `capacitor.config.ts`, `applicationId` in `android/app/build.gradle`, and the bundle identifier in Xcode.
-2. **Name.** Search both stores for "Awaken" first; it is a common word. Do not use "Solo Leveling", its character names, "Arise" or "Shadow Monarch" in the name, keywords, description or screenshots. Both stores remove apps for that, and the rights holder enforces it.
+1. **App id: `io.github.pirang1256.project2027`.** It is the app's permanent, unique identifier in both stores (users never see it). It is a website address you control written backwards: your GitHub Pages address `pirang-1256.github.io` becomes `io.github.pirang1256`. It can never change after the first upload, so if you would rather use another domain, change it now in `capacitor.config.ts`, `android/app/build.gradle` and the Xcode bundle identifier.
+2. **Name.** The app is called Project 2027. Play's intellectual-property policy lets rights holders take down apps that use their title or characters in the name, icon, listing or screenshots; the app itself uses only generic genre terms (System, hunter ranks, gates, dungeons, daily quest, penalty).
 3. **AdMob** (admob.google.com):
    - Add the Android and iOS apps, then one **Rewarded** ad unit for each.
    - Put the app ids in `android/app/src/main/res/values/strings.xml` (`admob_app_id`) and `ios/App/App/Info.plist` (`GADApplicationIdentifier`). Both currently hold Google's public test ids.
@@ -85,13 +86,24 @@ In Xcode: set your team under Signing & Capabilities, then **Product > Archive**
 
 ## Other Android stores
 
-AdMob works in Vivo, Xiaomi, Oppo and Samsung stores outside mainland China, but those stores do not allow Google Play Billing. Build those versions with the premium purchase hidden:
+Upload the same signed build to Galaxy Store, Vivo, Xiaomi and Oppo. Premium goes through Google Play Billing, which works on any phone that has the Play Store, whichever store installed the app. Samsung's Galaxy Store accepts third-party billing (it recommends, but does not require, Samsung's own). The package must also be published on Google Play with the same products, because that is where the purchases live.
 
-```bash
-VITE_STORE=other npm run sync
-```
+Mainland China stores are a separate project: Google ads and Play Billing do not work there, and the stores require a local business entity and filings.
 
-Mainland China stores are a separate project: Google ads do not serve there, and the stores require a local business entity and filings.
+## Why people come back (and what is deliberately left out)
+
+| Part | What it uses |
+|---|---|
+| Streak flame in the top bar, hotter at 7, 30 and 100 days; pulses red in the last 3 hours if the quest is open | Loss aversion: a long streak is something to protect |
+| Level ring, "Clearing this levels you up" | Goal gradient: effort rises as the finish gets close |
+| Daily quest countdown and objective counter | Real deadline and visible open loops |
+| 7-day login track | Escalating daily reward, restarts after a missed day |
+| Random boxes with rarities, flash and sound for epic and legendary | Variable rewards, with odds published |
+| Penalty quest and red alert state | The cost of skipping is visible and immediate |
+| Level up, rank up, job change overlays | Celebration at every milestone |
+| Rewarded ads after a clear, a dungeon or a miss | Offered when motivation is highest, always optional |
+
+Left out on purpose, because store and ad policies ban them and they get apps and AdMob accounts removed: forced or disguised ads, pre-ticked tracking consent, hidden subscription terms or hard cancellation, fake countdowns on offers and fake user counts.
 
 ## Money: how it is designed
 

@@ -2,8 +2,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   // Change appId before the first store upload: it can never change after that.
-  appId: 'app.awaken.system',
-  appName: 'Awaken',
+  appId: 'io.github.pirang1256.project2027',
+  appName: 'Project 2027',
   webDir: 'dist',
   backgroundColor: '#0b0d14',
   plugins: {

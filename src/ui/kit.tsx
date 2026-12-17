@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Rank, Stat, STAT_KEYS, STATS } from '../lib/content';
+import { Rank, Stat, STAT_COLOR, STAT_KEYS, STATS } from '../lib/content';
 import { buzz } from '../lib/device';
 import { getState, onBack } from '../lib/store';
 
@@ -194,13 +194,13 @@ export function Radar({ stats, color, size = 280 }: { stats: Record<Stat, number
       <polygon points={shape} fill={color} fillOpacity="0.16" stroke={color} strokeWidth="1.5" strokeLinejoin="round" />
       {STAT_KEYS.map((k, i) => {
         const [x, y] = pt(i, 104 * Math.max(0.04, stats[k] / max));
-        return <circle key={k} cx={x} cy={y} r="3" fill={color} />;
+        return <circle key={k} cx={x} cy={y} r="4.5" fill={STAT_COLOR[k]} className="radar-dot" />;
       })}
       {STAT_KEYS.map((k, i) => {
         const [x, y] = pt(i, 132);
         return (
           <g key={k} transform={`translate(${x},${y})`}>
-            <text textAnchor="middle" y="-4" className="radar-k">{STATS[k].short}</text>
+            <text textAnchor="middle" y="-4" className="radar-k" fill={STAT_COLOR[k]}>{STATS[k].short}</text>
             <text textAnchor="middle" y="13" className="radar-v">{stats[k]}</text>
           </g>
         );
@@ -238,9 +238,9 @@ export function BoxArt({ size = 132, opening }: { size?: number; opening?: boole
   return (
     <svg className={cx('box-art', opening && 'opening')} width={size} height={size} viewBox="0 0 160 160" aria-hidden="true">
       <defs>
-        <linearGradient id="bx-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#353b4c" /><stop offset="1" stopColor="#2a2f3d" /></linearGradient>
-        <linearGradient id="bx-left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#222634" /><stop offset="1" stopColor="#171a24" /></linearGradient>
-        <linearGradient id="bx-right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b1f2b" /><stop offset="1" stopColor="#11141c" /></linearGradient>
+        <linearGradient id="bx-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2b5bb8" /><stop offset="1" stopColor="#163a80" /></linearGradient>
+        <linearGradient id="bx-left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#17336f" /><stop offset="1" stopColor="#0b1c44" /></linearGradient>
+        <linearGradient id="bx-right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10285a" /><stop offset="1" stopColor="#071331" /></linearGradient>
         <radialGradient id="bx-shadow"><stop offset="0" stopColor="#000" stopOpacity=".55" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
       </defs>
       <ellipse cx="80" cy="136" rx="58" ry="10" fill="url(#bx-shadow)" />

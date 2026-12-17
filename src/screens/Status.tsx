@@ -2,7 +2,7 @@ import { Check, Clapperboard, Lock, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { accentOf } from '../App';
 import { licensePng } from '../lib/card';
-import { CLASSES, ECHO_TIERS, RANK_LEVEL, STAT_KEYS, STATS } from '../lib/content';
+import { CLASSES, ECHO_TIERS, RANK_LEVEL, STAT_COLOR, STAT_KEYS, STATS } from '../lib/content';
 import { shareFile } from '../lib/device';
 import { ACHIEVEMENTS, adLeft, echoTier, habitStreak, jobName, nextRank, State, streaks, titles, today, totals, trialReady } from '../lib/engine';
 import { heatmap, insights, statGain, summary, xpByDay } from '../lib/records';
@@ -152,7 +152,7 @@ export function Status() {
                 const g = statGain(s, day, k);
                 return (
                   <li key={k}>
-                    <span className="mono t2">{STATS[k].short}</span>
+                    <span className="mono stat-k" style={{ color: STAT_COLOR[k] }}>{STATS[k].short}</span>
                     <span className="grow"><span className="t1">{STATS[k].name}</span><span className="t3 small block">{s.job === k ? `${CLASSES[k][0]} affinity · ` : ''}{STATS[k].desc}</span></span>
                     <span className="stat-v num">{t.stats[k]}</span>
                     <span className="mono small t3 w-gain">{g ? `+${g}` : '—'}</span>

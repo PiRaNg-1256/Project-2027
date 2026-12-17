@@ -56,8 +56,8 @@ function announce(out: Notice[]) {
   const list = [...out.filter(n => n.kind !== 'levelup'), ...(top ? [top] : [])];
   const kinds = new Set(list.map(n => n.kind));
   if (kinds.has('penalty')) { sound('alert'); buzz('warn'); }
-  else if (kinds.has('levelup') || kinds.has('rankup')) { sound('level'); buzz('heavy'); }
-  else if (kinds.has('clear')) { sound('clear'); buzz('success'); }
+  else if (kinds.has('levelup') || kinds.has('rankup') || list.some(n => n.kind === 'loot' && /epic|legendary/.test(n.loot[0]?.tier || ''))) { sound('level'); buzz('heavy'); }
+  else if (kinds.has('clear') || kinds.has('login')) { sound('clear'); buzz('success'); }
   else { sound('notice'); buzz('tick'); }
   notices.set([...notices.get(), ...list]);
 }

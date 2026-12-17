@@ -67,9 +67,12 @@ export interface State {
   report: string;
   peekUntil: number;
   scale: { dir: 1 | -1; day: string } | null;
+  /** 7-day login track: the day last claimed and which step (0-6) it was. */
+  login: { last: string; step: number };
 }
 
-export type Loot = { kind: 'gold' | 'xp' | 'shield'; amount: number };
+export type Tier = 'common' | 'rare' | 'epic' | 'legendary';
+export type Loot = { kind: 'gold' | 'xp' | 'shield'; amount: number; tier?: Tier };
 export interface WeekReport { from: string; to: string; clears: number; due: number; xp: number; focus: number; top: Stat | null }
 export type Notice =
   | { kind: 'levelup'; level: number }
@@ -84,6 +87,7 @@ export type Notice =
   | { kind: 'report'; report: WeekReport }
   | { kind: 'clear'; xp: number; gold: number; boxes: number; trial?: Rank }
   | { kind: 'loot'; loot: Loot[] }
+  | { kind: 'login'; step: number; gold: number; boxes: number }
   | { kind: 'gate'; title: string; xp: number }
   | { kind: 'dungeon'; xp: number; gold: number; runId: string };
 
@@ -106,7 +110,7 @@ export function fresh(now: number): State {
     ],
     awards: [], inv: { shields: 1, boxes: 0 }, rank: 'E', job: null, unlocked: {}, echoes: {},
     penalty: null, hidden: null, ads: {}, premium: { active: false, shieldMonth: '' }, themes: ['rank'],
-    seen: today, scaleCheck: today, report: '', peekUntil: 0, scale: null,
+    seen: today, scaleCheck: today, report: '', peekUntil: 0, scale: null, login: { last: '', step: 0 },
   };
 }
 
@@ -584,12 +588,21 @@ export function endRun(s: State, now: number, fled: boolean): Notice[] {
 
 /* ---------- boxes, shop ---------- */
 
+/** Published odds; the shop shows them. Cumulative order: legendary first. */
+export const BOX_ODDS: { tier: Tier; p: number }[] = [
+  { tier: 'legendary', p: 0.02 }, { tier: 'epic', p: 0.08 }, { tier: 'rare', p: 0.25 }, { tier: 'common', p: 0.65 },
+];
 export function rollBox(s: State, rand = Math.random): Loot[] {
-  const r = rand();
-  if (r < 0.08 && s.inv.shields < shieldCap(s)) return [{ kind: 'shield', amount: 1 }];
-  if (r < 0.22) return [{ kind: 'xp', amount: 40 + Math.floor(rand() * 41) }];
-  if (r < 0.4) return [{ kind: 'gold', amount: 120 + Math.floor(rand() * 81) }];
-  return [{ kind: 'gold', amount: 30 + Math.floor(rand() * 61) }];
+  let r = rand(), tier: Tier = 'common';
+  for (const o of BOX_ODDS) { if (r < o.p) { tier = o.tier; break; } r -= o.p; }
+  const n = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+  const shield = s.inv.shields < shieldCap(s);
+  const loot: Loot[] =
+    tier === 'legendary' ? [{ kind: 'gold', amount: 500 }, { kind: 'xp', amount: 150 }, ...(shield ? [{ kind: 'shield', amount: 1 } as Loot] : [])]
+    : tier === 'epic' ? (shield ? [{ kind: 'shield', amount: 1 }, { kind: 'gold', amount: n(80, 150) }] : [{ kind: 'xp', amount: n(100, 150) }, { kind: 'gold', amount: n(150, 250) }])
+    : tier === 'rare' ? [rand() < 0.5 ? { kind: 'xp', amount: n(40, 80) } : { kind: 'gold', amount: n(120, 200) }]
+    : [{ kind: 'gold', amount: n(30, 90) }];
+  return loot.map(l => ({ ...l, tier }));
 }
 export function openBox(s: State, now: number, free: boolean, rand = Math.random): Loot[] {
   if (!free) {
@@ -597,12 +610,34 @@ export function openBox(s: State, now: number, free: boolean, rand = Math.random
     s.inv.boxes--;
   }
   const loot = rollBox(s, rand);
-  for (const l of loot) {
-    if (l.kind === 'shield') s.inv.shields++;
-    else give(s, now, 'box:' + uid(), l.kind === 'xp' ? l.amount : 0, l.kind === 'gold' ? l.amount : 0, { label: 'Random box', noWeaken: true });
-  }
+  const xp = loot.reduce((a, l) => a + (l.kind === 'xp' ? l.amount : 0), 0);
+  const gold = loot.reduce((a, l) => a + (l.kind === 'gold' ? l.amount : 0), 0);
+  if (loot.some(l => l.kind === 'shield')) s.inv.shields++;
+  if (xp || gold) give(s, now, 'box:' + uid(), xp, gold, { label: 'Random box', noWeaken: true });
   return loot;
 }
+/* ---------- 7-day login track ---------- */
+
+export const LOGIN_REWARDS: { gold: number; boxes: number }[] = [
+  { gold: 30, boxes: 0 }, { gold: 40, boxes: 0 }, { gold: 0, boxes: 1 }, { gold: 60, boxes: 0 },
+  { gold: 0, boxes: 1 }, { gold: 100, boxes: 0 }, { gold: 150, boxes: 3 },
+];
+/** Today's step on the track. Missing a calendar day sends it back to day 1. */
+export function loginStep(s: State, day: string) {
+  if (s.login.last === day) return { step: s.login.step, claimed: true };
+  return { step: s.login.last === addDays(day, -1) ? (s.login.step + 1) % 7 : 0, claimed: false };
+}
+export function claimLogin(s: State, now: number): Notice[] {
+  const day = today(s, now);
+  const { step, claimed } = loginStep(s, day);
+  if (claimed) return [];
+  const r = LOGIN_REWARDS[step];
+  s.login = { last: day, step };
+  if (r.gold) give(s, now, 'login:' + day, 0, r.gold, { label: `Login reward, day ${step + 1}`, noWeaken: true });
+  s.inv.boxes += r.boxes;
+  return [{ kind: 'login', step, gold: r.gold, boxes: r.boxes }];
+}
+
 export function buy(s: State, now: number, what: 'shield' | 'box' | string): boolean {
   if (what === 'shield') {
     if (s.inv.shields >= shieldCap(s) || !spend(s, now, SHOP.shield, 'Streak shield')) return false;

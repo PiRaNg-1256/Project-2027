@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { native } from '../lib/config';
+import { APP_NAME, native } from '../lib/config';
 import { DailyItem, INTENSITY, PATHS, PENALTIES } from '../lib/content';
 import { askNotifications, sound } from '../lib/device';
 import { makeItem, State, today, weekKey } from '../lib/engine';
@@ -68,7 +68,7 @@ export function Awaken() {
       if (st?.v !== 1 || !st.player) throw new Error();
       replaceState(st);
       if (st.ready) startServices();
-    } catch { toast('[ That file is not an Awaken backup. ]'); }
+    } catch { toast(`[ That file is not a ${APP_NAME} backup. ]`); }
   };
 
   const progress = ORDER.indexOf(step) / (ORDER.length - 1);
@@ -106,7 +106,7 @@ export function Awaken() {
               {PATHS.map(p => (
                 <button type="button" role="radio" aria-checked={path === p.id} key={p.id} className={cx('path', path === p.id && 'on')} onClick={() => setPath(p.id)}>
                   <span className="t1">{p.name}</span>
-                  <span className="t3 small">{p.items.length ? p.items.map(i => i.name).join(' · ') : p.blurb}</span>
+                  <span className="t3 small">{p.blurb}</span>
                 </button>
               ))}
             </div>

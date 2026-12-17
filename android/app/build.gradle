@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "app.awaken.system"
+    namespace = "io.github.pirang1256.project2027"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "app.awaken.system"
+        applicationId "io.github.pirang1256.project2027"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"

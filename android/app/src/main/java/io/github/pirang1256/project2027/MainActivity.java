@@ -1,4 +1,4 @@
-package app.awaken.system;
+package io.github.pirang1256.project2027;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

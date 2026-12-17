@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 
-export const APP_NAME = 'Awaken';
+export const APP_NAME = 'Project 2027';
 export const platform = Capacitor.getPlatform(); // 'android' | 'ios' | 'web'
 export const native = Capacitor.isNativePlatform();
 export const env = import.meta.env;
@@ -13,8 +13,7 @@ export const ADS_ARE_TEST = !(platform === 'ios' ? env.VITE_ADMOB_REWARDED_IOS :
 
 export const RC_KEY = platform === 'ios' ? env.VITE_RC_IOS : env.VITE_RC_ANDROID;
 export const ENTITLEMENT = 'premium';
-/** "other" builds go to stores without Google Play Billing (Vivo, Xiaomi, Oppo...): premium purchase is hidden there. */
-export const STORE: 'play' | 'appstore' | 'other' = env.VITE_STORE || (platform === 'ios' ? 'appstore' : 'play');
-export const CAN_BUY = native ? STORE !== 'other' && !!RC_KEY : env.DEV;
+// Play Billing works on any Android phone that has the Play Store, whichever store installed the app
+export const CAN_BUY = native ? !!RC_KEY : env.DEV;
 
 export const PRIVACY_URL = 'https://example.com/awaken/privacy';

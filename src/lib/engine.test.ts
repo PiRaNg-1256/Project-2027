@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   act, adLeft, applyScale, claimDaily, completeQuest, endRun, fresh, give, levelOf, makeItem, openBox,
   protect, rollover, setProgress, startRun, startTrial, State, streaks, totals, useAd, clearPenalty, buy,
+  claimLogin, loginStep,
 } from './engine';
 
 const at = (day: number, hour = 10) => new Date(2026, 0, day, hour).getTime(); // Jan 2026, local time
@@ -201,8 +202,33 @@ describe('side quests, dungeons, economy', () => {
     const s = player();
     expect(openBox(s, at(5), false)).toEqual([]);
     s.inv.boxes = 1;
-    expect(openBox(s, at(5), false, () => 0.9)[0]).toMatchObject({ kind: 'gold' });
+    expect(openBox(s, at(5), false, () => 0.9)[0]).toMatchObject({ kind: 'gold', tier: 'common' });
     expect(s.inv.boxes).toBe(0);
+  });
+
+  it('pays a legendary box in full and respects the shield cap', () => {
+    const s = player();
+    s.inv.boxes = 2;
+    const gold = totals(s).gold;
+    expect(openBox(s, at(5), false, () => 0.01).map(l => l.kind)).toEqual(['gold', 'xp', 'shield']);
+    expect(totals(s).gold).toBe(gold + 500);
+    expect(s.inv.shields).toBe(2);
+    expect(openBox(s, at(5), false, () => 0.01).some(l => l.kind === 'shield')).toBe(false); // already at cap
+  });
+});
+
+describe('login track', () => {
+  it('climbs one step per consecutive day, wraps after 7 and restarts after a gap', () => {
+    const s = player();
+    expect(claimLogin(s, at(5))).toEqual([{ kind: 'login', step: 0, gold: 30, boxes: 0 }]);
+    expect(claimLogin(s, at(5, 18))).toEqual([]); // once a day
+    for (let d = 6; d <= 11; d++) claimLogin(s, at(d));
+    expect(s.login.step).toBe(6);
+    expect(s.inv.boxes).toBe(1 + 1 + 3);
+    expect(loginStep(s, '2026-01-12').step).toBe(0); // wraps
+    expect(loginStep(s, '2026-01-13')).toEqual({ step: 0, claimed: false }); // missed a day
+    claimLogin(s, at(12));
+    expect(loginStep(s, '2026-01-13').step).toBe(1);
   });
 });
 

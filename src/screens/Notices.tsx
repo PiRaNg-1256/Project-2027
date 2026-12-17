@@ -1,6 +1,6 @@
 import { Clapperboard } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { CLASSES, ECHO_TIERS, STATS } from '../lib/content';
+import { CLASSES, ECHO_TIERS, STATS, TIER_COLOR } from '../lib/content';
 import { ACHIEVEMENTS, adLeft, give, Loot, Notice, openBox, runGold, today } from '../lib/engine';
 import { dismiss, onBack, rewarded, update, useGame, useNotices } from '../lib/store';
 import { fmtDay } from '../lib/time';
@@ -42,18 +42,32 @@ function Body({ n }: { n: Notice }) {
           </div>
         </>
       );
-    case 'loot':
+    case 'loot': {
+      const tier = n.loot[0]?.tier;
       return (
         <>
           <BoxArt size={112} />
-          <p className="ov-kicker">Random box</p>
+          {tier ? <h2 className="ov-tier">{tier}</h2> : <p className="ov-kicker">Random box</p>}
           <LootList loot={n.loot} />
+        </>
+      );
+    }
+    case 'login':
+      return (
+        <>
+          <p className="ov-kicker">Daily login · day {n.step + 1} of 7</p>
+          <h2 className="ov-title">Reward received</h2>
+          <ul className="loot">
+            {!!n.gold && <li><b className="num">+{n.gold}</b><span>gold</span></li>}
+            {!!n.boxes && <li><b className="num">+{n.boxes}</b><span>random box{n.boxes > 1 ? 'es' : ''}</span></li>}
+          </ul>
+          <p className="t2">{n.step === 6 ? 'Track complete. Tomorrow it starts again at day 1.' : `Day ${n.step + 2} tomorrow. Do not break the chain.`}</p>
         </>
       );
     case 'levelup':
       return (
         <>
-          <p className="ov-kicker">Level up</p>
+          <p className="ov-tier">Level up</p>
           <h2 className="ov-big num">{n.level}</h2>
           <p className="t2">+{n.level * 5} gold{n.level % 5 === 0 ? ' and a random box' : ''}.</p>
         </>
@@ -181,10 +195,14 @@ export function Notices() {
   }, [n]);
   if (!n) return null;
   const danger = n.kind === 'penalty' || n.kind === 'trialfail';
+  const tier = n.kind === 'loot' ? n.loot[0]?.tier : undefined;
+  // big moments get the burst: level, rank, clears and the two rarest box tiers
+  const burst = ['levelup', 'rankup', 'clear', 'job', 'echo'].includes(n.kind) || tier === 'epic' || tier === 'legendary';
+  const tint = tier ? TIER_COLOR[tier] : n.kind === 'levelup' || n.kind === 'login' ? 'var(--gold)' : undefined;
   return (
-    <div className="ov" role="alertdialog" aria-modal="true" aria-label="System notice">
-      <div className={cx('ov-win', danger && 'ov-danger')} key={list.length + n.kind}>
-        <p className="ov-head mono">[ System ]<span className="grow" />{list.length > 1 && <span className="t3">{list.length - 1} more</span>}</p>
+    <div className={cx('ov', burst && 'ov-burst')} role="alertdialog" aria-modal="true" aria-label="System notice">
+      <div className={cx('ov-win', danger && 'ov-danger')} key={list.length + n.kind} style={tint ? { '--c': tint } as React.CSSProperties : undefined}>
+        <p className="ov-head mono">[ System ]{list.length > 1 && <span className="t3">{list.length - 1} more</span>}</p>
         <div className="ov-body"><Body n={n} /></div>
         <button ref={ok} type="button" className="btn ov-ok" onClick={dismiss}>{list.length > 1 ? 'Next' : 'Confirm'}</button>
       </div>

@@ -1,5 +1,6 @@
 import { Hourglass, ListTodo, ScrollText, Store, UserRound } from 'lucide-react';
 import { useEffect } from 'react';
+import { APP_NAME } from './lib/config';
 import { RANK_COLOR, THEMES } from './lib/content';
 import { dailyDone, isRestDay, State, today } from './lib/engine';
 import { go, Route, useBooted, useGame, useRoute, useToasts } from './lib/store';
@@ -66,7 +67,7 @@ export default function App() {
     <div className="app">
       <Fuse s={s} />
       <nav className="nav" aria-label="Main">
-        <span className="brand">Awaken</span>
+        <span className="brand">{APP_NAME}</span>
         {NAV.map(({ id, label, Icon }) => (
           <button key={id} type="button" className={cx('nav-i', route === id && 'on')} aria-current={route === id ? 'page' : undefined} onClick={() => go(id)}>
             <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
