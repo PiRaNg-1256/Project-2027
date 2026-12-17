@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Awaken</string>
+    <string name="title_activity_main">Awaken</string>
+    <string name="package_name">app.awaken.system</string>
+    <string name="custom_url_scheme">app.awaken.system</string>
+    <!-- Replace with your AdMob Android app id (ca-app-pub-XXXX~YYYY) before release -->
+    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

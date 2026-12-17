@@ -1,0 +1,16 @@
+import type { CapacitorConfig } from '@capacitor/cli';
+
+const config: CapacitorConfig = {
+  // Change appId before the first store upload: it can never change after that.
+  appId: 'app.awaken.system',
+  appName: 'Awaken',
+  webDir: 'dist',
+  backgroundColor: '#0b0d14',
+  plugins: {
+    SystemBars: { style: 'DARK', insetsHandling: 'css', initialViewportFitValueHint: 'cover' },
+    SplashScreen: { launchShowDuration: 600, backgroundColor: '#0b0d14', showSpinner: false },
+    LocalNotifications: { smallIcon: 'ic_stat_awaken', iconColor: '#7fb4ff' },
+  },
+};
+
+export default config;
