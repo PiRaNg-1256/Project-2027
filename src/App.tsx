@@ -2,7 +2,7 @@ import { Hourglass, ListTodo, ScrollText, Store, UserRound } from 'lucide-react'
 import { useEffect } from 'react';
 import { APP_NAME } from './lib/config';
 import { RANK_COLOR, THEMES } from './lib/content';
-import { dailyDone, isRestDay, State, today } from './lib/engine';
+import { claimable, dailyDone, isRestDay, offers, State, today } from './lib/engine';
 import { go, Route, useBooted, useGame, useRoute, useToasts } from './lib/store';
 import { dayBounds } from './lib/time';
 import { Awaken } from './screens/Awaken';
@@ -62,7 +62,10 @@ export default function App() {
   }, [s]);
   if (!booted) return null;
   if (!s.ready) return <><Awaken /><Toasts /></>;
-  const due = !dailyDone(s, today(s, Date.now()));
+  const now = Date.now(), day = today(s, now);
+  const due = !dailyDone(s, day);
+  const ready = claimable(s, day);
+  const deal = offers(s, now).length > 0;
   return (
     <div className="app">
       <Fuse s={s} />
@@ -73,6 +76,8 @@ export default function App() {
             <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
             <span>{label}</span>
             {id === 'today' && due && route !== 'today' && <i className="nav-dot" aria-label="Daily quest open" />}
+            {id === 'quests' && ready > 0 && <b className="nav-n" aria-label={`${ready} rewards to claim`}>{ready}</b>}
+            {id === 'shop' && deal && route !== 'shop' && <i className="nav-dot" aria-label="Limited offer" />}
           </button>
         ))}
       </nav>

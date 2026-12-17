@@ -3,8 +3,8 @@ import { App } from '@capacitor/app';
 import { useSyncExternalStore } from 'react';
 import { native } from './config';
 import { buzz, loadSave, planNotifications, prefs, sound, writeSave } from './device';
-import { act, activeRun, AdSlot, adLeft, fresh, monthly, Notice, rollover, State, today, useAd } from './engine';
-import { initAds, initPurchases, watchAd } from './money';
+import { act, activeRun, AdSlot, adLeft, fresh, grantPack, monthly, Notice, offers, rollover, State, today, useAd } from './engine';
+import { buyPack, initAds, initPurchases, setAdAge, Tx, watchAd } from './money';
 import { dayBounds } from './time';
 
 type Fn = () => void;
@@ -152,9 +152,30 @@ function away(hidden: boolean) {
   tick();
 }
 
+/** Grants packs bought on this store account that this device has not paid out yet. */
+function grantTx(list: Tx[]) {
+  const s = game.get();
+  const fresh = list.filter(t => !s.claims['tx:' + t.tx]);
+  if (fresh.length) update((d, now) => fresh.flatMap(t => {
+    const key = t.product === 'pack_season' ? 'season:' + t.at.slice(0, 7) : undefined;
+    return grantPack(d, now, t.product, t.tx, key);
+  }));
+}
+export async function purchasePack(id: string) {
+  const o = offers(game.get(), Date.now()).find(x => x.pack.id === id);
+  if (!o) return toast('[ This offer has ended. ]');
+  const r = await buyPack(o.pack.product);
+  if (r === 'failed') return toast('[ The purchase did not go through. You were not charged. ]');
+  if (r === 'cancelled') return;
+  const s = game.get();
+  const mine = r.filter(t => t.product === o.pack.product && !s.claims['tx:' + t.tx]).slice(-1);
+  update((d, now) => mine.flatMap(t => grantPack(d, now, t.product, t.tx, o.key)));
+}
+
 export function startServices() {
+  setAdAge(game.get().player.age);
   void initAds();
-  void initPurchases(setPremium);
+  void initPurchases(setPremium, grantTx);
 }
 
 export async function boot() {

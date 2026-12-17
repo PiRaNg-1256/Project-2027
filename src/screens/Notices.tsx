@@ -1,10 +1,42 @@
 import { Clapperboard } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { CLASSES, ECHO_TIERS, STATS, TIER_COLOR } from '../lib/content';
-import { ACHIEVEMENTS, adLeft, give, Loot, Notice, openBox, runGold, today } from '../lib/engine';
-import { dismiss, onBack, rewarded, update, useGame, useNotices } from '../lib/store';
+import { ARCS, arcReward, CLASSES, ECHO_TIERS, PACKS, packWorth, STATS, TIER_COLOR } from '../lib/content';
+import { ACHIEVEMENTS, adLeft, applyBoost, Boost, boosted, boostMult, Loot, missions, Notice, today } from '../lib/engine';
+import { dismiss, go, onBack, rewarded, useGame, useNotices } from '../lib/store';
 import { fmtDay } from '../lib/time';
 import { BoxArt, cx, fmt, RankDial, Sigil } from '../ui/kit';
+
+const reward = (gold: number, boxes: number) =>
+  [gold && `${fmt(gold)} gold`, boxes && `${boxes} box${boxes > 1 ? 'es' : ''}`].filter(Boolean).join(' + ');
+
+/** The next mission closest to done: one more reason to keep going after this claim. */
+function NextUp() {
+  const s = useGame();
+  const m = missions(s, today(s, Date.now())).filter(x => !x.claimed && !x.ready).sort((a, b) => b.value / b.goal - a.value / a.goal)[0];
+  if (!m) return null;
+  return <p className="ov-next small">Next: <span className="t1">{m.name}</span> <span className="num">{fmt(Math.min(m.value, m.goal))}/{fmt(m.goal)}</span> for {reward(m.gold, m.boxes)}</p>;
+}
+
+/**
+ * The claim footer. The boost is the big, lit choice; Claim stays a full, plainly labelled button
+ * so taking the base reward is always one obvious tap.
+ */
+function BoostChoice({ b, claimRef, next }: { b: Boost; claimRef: React.RefObject<HTMLButtonElement | null>; next: boolean }) {
+  const s = useGame();
+  const m = boostMult(b.key);
+  const extraBoxes = b.boxes ? Math.max(1, Math.round(b.boxes * (m - 1))) : 0;
+  const go2 = async () => { if (await rewarded('boost', (d, n) => { applyBoost(d, n, b); })) dismiss(); };
+  return (
+    <div className="ov-claim">
+      <button type="button" className={cx('btn btn-primary btn-boost', m >= 2 && 'big')} onClick={go2}>
+        {!s.premium.active && <Clapperboard size={18} strokeWidth={2} aria-hidden="true" />}
+        <span className="boost-x num">×{m}</span>
+        <span className="boost-t">{s.premium.active ? 'Claim' : 'Watch an ad'} · {reward(Math.round(b.gold * m), b.boxes + extraBoxes)}</span>
+      </button>
+      <button ref={claimRef} type="button" className="btn" onClick={dismiss}>{next ? 'Claim and next' : 'Claim'} {reward(b.gold, b.boxes)}</button>
+    </div>
+  );
+}
 
 function LootList({ loot }: { loot: Loot[] }) {
   if (!loot.length) return <p className="t2">A random box was added to your inventory.</p>;
@@ -19,7 +51,6 @@ function LootList({ loot }: { loot: Loot[] }) {
 
 function Body({ n }: { n: Notice }) {
   const s = useGame();
-  const day = today(s, Date.now());
   switch (n.kind) {
     case 'clear':
       return (
@@ -32,14 +63,7 @@ function Body({ n }: { n: Notice }) {
             <li><b className="num">+{n.boxes}</b><span>random box{n.boxes > 1 ? 'es' : ''}</span></li>
           </ul>
           {s.penalty && <p className="t3 small">XP was halved by the open penalty quest.</p>}
-          <div className="ov-actions">
-            <button type="button" className="btn btn-primary" onClick={() => { dismiss(); update((d, t) => [{ kind: 'loot', loot: openBox(d, t, false) }]); }}>Open a box now</button>
-            {adLeft(s, 'gold', day) > 0 && (
-              <button type="button" className="btn" onClick={() => { dismiss(); void rewarded('gold', (d, t) => { give(d, t, 'dgold:' + day, 0, 30, { label: 'Double gold', noWeaken: true }); }); }}>
-                {!s.premium.active && <Clapperboard size={16} strokeWidth={1.5} />}Double the gold
-              </button>
-            )}
-          </div>
+          <NextUp />
         </>
       );
     case 'loot': {
@@ -171,13 +195,76 @@ function Body({ n }: { n: Notice }) {
         <>
           <p className="ov-kicker">Dungeon cleared</p>
           <ul className="loot"><li><b className="num">+{n.xp}</b><span>XP</span></li><li><b className="num">+{n.gold}</b><span>gold</span></li></ul>
-          {run && adLeft(s, 'loot', day) > 0 && (
-            <div className="ov-actions">
-              <button type="button" className="btn" onClick={() => { dismiss(); void rewarded('loot', (d, t) => { give(d, t, 'rloot:' + run.id, 0, runGold(run), { label: 'Dungeon loot', noWeaken: true }); }); }}>
-                {!s.premium.active && <Clapperboard size={16} strokeWidth={1.5} />}Double the loot
-              </button>
-            </div>
-          )}
+          {run?.goal && <p className="t3 small">{run.goal}</p>}
+        </>
+      );
+    }
+    case 'quest':
+      return (
+        <>
+          <p className="ov-kicker">Quest complete</p>
+          <h2 className="ov-title ov-title-s">{n.title}</h2>
+          <ul className="loot"><li><b className="num">+{n.xp}</b><span>XP</span></li><li><b className="num">+{fmt(n.gold)}</b><span>gold</span></li></ul>
+          {!!n.boost?.boxes && <p className="t2">A random box dropped.</p>}
+          <NextUp />
+        </>
+      );
+    case 'mission':
+      return (
+        <>
+          <p className="ov-kicker">{n.title ? 'Season complete' : 'Season mission'}</p>
+          <h2 className="ov-title ov-title-s">{n.name}</h2>
+          <ul className="loot">
+            <li><b className="num">+{fmt(n.gold)}</b><span>gold</span></li>
+            <li><b className="num">+{n.boxes}</b><span>random box{n.boxes > 1 ? 'es' : ''}</span></li>
+            {!!n.freezes && <li><b className="num">+{n.freezes}</b><span>streak freeze</span></li>}
+          </ul>
+          {n.title ? <p className="t2">Title unlocked: <span className="t1">{n.title}</span>.</p> : <NextUp />}
+        </>
+      );
+    case 'arc': {
+      const a = ARCS.find(x => x.id === n.id)!;
+      const r = arcReward(a);
+      return (
+        <>
+          <p className="ov-kicker">Arc complete · {a.days} days</p>
+          <h2 className="ov-title">{a.name}</h2>
+          <ul className="loot">
+            <li><b className="num">+{fmt(r.gold)}</b><span>gold</span></li>
+            <li><b className="num">+{r.boxes}</b><span>random boxes</span></li>
+            {!!r.freezes && <li><b className="num">+{r.freezes}</b><span>streak freeze</span></li>}
+          </ul>
+          <p className="t2">Title unlocked: <span className="t1">{a.title}</span>.</p>
+        </>
+      );
+    }
+    case 'arcfail': {
+      const a = ARCS.find(x => x.id === n.id)!;
+      return (
+        <>
+          <p className="ov-kicker danger-text">Arc broken</p>
+          <h2 className="ov-title">{a.name}</h2>
+          <p className="t2">A missed day was not protected in time. The arc's objectives have left your daily quest. Start an arc again from Quests.</p>
+        </>
+      );
+    }
+    case 'offer':
+    case 'pack': {
+      const p = PACKS.find(x => x.id === n.id)!;
+      return (
+        <>
+          <BoxArt size={104} />
+          <p className="ov-kicker">{n.kind === 'pack' ? 'Purchase complete' : p.blurb}</p>
+          <h2 className="ov-title">{p.name}</h2>
+          <ul className="loot">
+            <li><b className="num">{fmt(p.gold)}</b><span>gold</span></li>
+            <li><b className="num">{p.boxes}</b><span>random boxes</span></li>
+            <li><b className="num">{p.shields}</b><span>streak shields</span></li>
+            <li><b className="num">{p.freezes}</b><span>streak freezes</span></li>
+          </ul>
+          {n.kind === 'offer'
+            ? <p className="t2">Worth {fmt(packWorth(p))} gold at the merchant</p>
+            : <p className="t2">Everything is in your inventory.</p>}
         </>
       );
     }
@@ -185,6 +272,7 @@ function Body({ n }: { n: Notice }) {
 }
 
 export function Notices() {
+  const s = useGame();
   const list = useNotices();
   const n = list[0];
   const ok = useRef<HTMLButtonElement>(null);
@@ -194,17 +282,25 @@ export function Notices() {
     return onBack(dismiss);
   }, [n]);
   if (!n) return null;
-  const danger = n.kind === 'penalty' || n.kind === 'trialfail';
+  const danger = n.kind === 'penalty' || n.kind === 'trialfail' || n.kind === 'arcfail';
   const tier = n.kind === 'loot' ? n.loot[0]?.tier : undefined;
   // big moments get the burst: level, rank, clears and the two rarest box tiers
-  const burst = ['levelup', 'rankup', 'clear', 'job', 'echo'].includes(n.kind) || tier === 'epic' || tier === 'legendary';
-  const tint = tier ? TIER_COLOR[tier] : n.kind === 'levelup' || n.kind === 'login' ? 'var(--gold)' : undefined;
+  const burst = ['levelup', 'rankup', 'clear', 'job', 'echo', 'arc', 'pack'].includes(n.kind) || (n.kind === 'mission' && !!n.title) || tier === 'epic' || tier === 'legendary';
+  const tint = tier ? TIER_COLOR[tier] : ['levelup', 'login', 'mission', 'arc', 'pack', 'offer'].includes(n.kind) ? 'var(--gold)' : undefined;
+  const b = n.boost;
+  const offerBoost = !!b && (b.gold > 0 || b.boxes > 0) && !boosted(s, b.key) && adLeft(s, 'boost', today(s, Date.now())) > 0;
   return (
     <div className={cx('ov', burst && 'ov-burst')} role="alertdialog" aria-modal="true" aria-label="System notice">
       <div className={cx('ov-win', danger && 'ov-danger')} key={list.length + n.kind} style={tint ? { '--c': tint } as React.CSSProperties : undefined}>
         <p className="ov-head mono">[ System ]{list.length > 1 && <span className="t3">{list.length - 1} more</span>}</p>
         <div className="ov-body"><Body n={n} /></div>
-        <button ref={ok} type="button" className="btn btn-primary ov-ok" onClick={dismiss}>{list.length > 1 ? 'Next' : 'Confirm'}</button>
+        {n.kind === 'offer' ? (
+          <div className="ov-claim">
+            <button type="button" className="btn btn-primary btn-claim" onClick={() => { dismiss(); go('shop'); }}>See the offer</button>
+            <button ref={ok} type="button" className="btn" onClick={dismiss}>{list.length > 1 ? 'Later, next' : 'Later'}</button>
+          </div>
+        ) : offerBoost ? <BoostChoice b={b!} claimRef={ok} next={list.length > 1} />
+          : <button ref={ok} type="button" className="btn btn-primary ov-ok" onClick={dismiss}>{list.length > 1 ? 'Next' : n.boost ? 'Claim' : 'Confirm'}</button>}
       </div>
     </div>
   );

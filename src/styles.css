@@ -349,7 +349,7 @@ select {
 .obj-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; min-width: 0; }
 .obj-check { color: var(--c); flex: none; }
 .tag { font: 500 11px/16px var(--mono); color: var(--t3); }
-.tag-stat { color: var(--c); padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--c) 14%, transparent); }
+.tag-stat { flex: none; white-space: nowrap; color: var(--c); padding: 0 6px; border-radius: 4px; background: color-mix(in srgb, var(--c) 14%, transparent); }
 .obj-num { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 0; white-space: nowrap; }
 .obj-num b { font: 600 24px/1 var(--cond); font-variant-numeric: tabular-nums; color: var(--t1); }
 .obj-num span { font: 400 12px var(--mono); color: var(--t3); }
@@ -587,6 +587,7 @@ button.obj-num:hover:not(:disabled) b { text-decoration: underline; text-decorat
 .sys-line:first-child { color: var(--gold); }
 .aw-actions { margin-top: 8px; }
 .aw-actions .btn { min-width: 120px; }
+.aw-actions .btn-ghost { min-width: 0; padding: 0 12px; }
 .aw-restore { margin-top: 24px; color: var(--t3); }
 .aw-input { min-height: 56px; font: 500 22px var(--cond); }
 .paths { display: grid; gap: 8px; }
@@ -596,6 +597,65 @@ button.obj-num:hover:not(:disabled) b { text-decoration: underline; text-decorat
 }
 .path:hover { background: var(--raised); }
 .path.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+
+/* ---------- reward boost: the lit choice; Claim stays a full, plainly labelled button under it ---------- */
+.ov-claim { display: grid; gap: 8px; margin: 0 24px 24px; }
+.btn.btn-boost {
+  min-height: 64px; padding: 8px 16px; gap: 10px; border-color: transparent; color: #2a1a00;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 60%);
+  box-shadow: 0 4px 0 #8a5a12, inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  animation: lure 1.4s ease-in-out infinite;
+}
+.btn.btn-boost:hover:not(:disabled) { background: linear-gradient(180deg, #ffe4a8, var(--gold) 80%); }
+.btn.btn-boost:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 0 0 #8a5a12, inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+.btn-boost .lucide-clapperboard { color: inherit; }
+.btn-boost::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+  transform: translateX(-100%); animation: sheen 2.4s var(--ease) infinite;
+}
+.boost-x { font: 700 26px/1 var(--display); }
+.boost-t { font: 600 14px/18px var(--ui); text-align: left; }
+.btn-boost.big { min-height: 72px; }
+.btn-boost.big .boost-x { font-size: 34px; }
+.ov-claim .btn:not(.btn-boost) { min-height: 48px; }
+.ov-next { color: var(--t2); }
+.ov-title-s { font-size: 24px; }
+
+/* ---------- limited packs ---------- */
+.offer { border-color: rgba(240, 185, 74, 0.45); background: linear-gradient(180deg, #1d170e, var(--card) 70%); }
+.offer .win-t { color: var(--gold-hi); }
+.offer-t { display: inline-flex; align-items: center; gap: 4px; color: var(--gold-hi); }
+.offer-b { display: flex; align-items: center; gap: 16px; padding: 16px 16px 0; }
+.offer-list { display: grid; gap: 2px; }
+.offer-list b { font: 700 18px/24px var(--cond); color: var(--gold-hi); margin-right: 4px; }
+.offer-buy { display: grid; }
+
+/* ---------- season ---------- */
+.season-t { display: inline-flex; align-items: center; gap: 4px; }
+.mission { align-items: center; }
+.mission.ready { background: rgba(240, 185, 74, 0.07); }
+.mission.final { background: linear-gradient(90deg, rgba(240, 185, 74, 0.1), transparent); }
+.lane { color: var(--gold); }
+.lane.locked { color: var(--t3); }
+.lane svg { vertical-align: -1px; margin-left: 4px; }
+.count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: #2a1a00; font: 700 11px/1 var(--mono); }
+.nav-n {
+  position: absolute; top: 6px; left: 50%; margin-left: 6px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 9px; background: var(--gold); color: #2a1a00; font: 700 11px/1 var(--mono);
+}
+@media (min-width: 1100px) { .nav-n { position: static; margin: 0 0 0 auto; } }
+
+/* ---------- arcs, freezes, objectives ---------- */
+.arc-win { border-color: rgba(240, 185, 74, 0.35); }
+.freeze-note { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; color: #b9dcff; background: rgba(120, 180, 255, 0.08); border: 1px solid rgba(120, 180, 255, 0.2); }
+.obj.over { background: rgba(229, 72, 77, 0.06); }
+.obj.over .num { color: var(--danger-ink); }
+.obj-tip { padding-left: 2px; }
+.icon-btn.icon-sm { width: 28px; height: 28px; color: var(--t3); }
+.rest { padding: 2px 8px; border-radius: 6px; background: var(--raised); color: var(--t2); font: 500 12px/18px var(--mono); }
+.path-n { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 8px; border-radius: 9px; background: var(--accent); color: var(--a-ink); font: 700 11px/1 var(--mono); vertical-align: 1px; }
+.body-preview { padding: 10px 12px; border-radius: 10px; background: var(--bg0); border: 1px solid var(--line); color: var(--gold-hi); }
 
 /* ---------- motion ---------- */
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
@@ -610,6 +670,8 @@ button.obj-num:hover:not(:disabled) b { text-decoration: underline; text-decorat
 @keyframes pop { 0% { opacity: 0; transform: translateY(6px) scale(0.8); } 20% { opacity: 1; transform: translateY(0) scale(1.1); } 100% { opacity: 0; transform: translateY(-28px) scale(1); } }
 @keyframes throb { 50% { opacity: 0.72; } }
 @keyframes blink { 50% { opacity: 0.35; } }
+@keyframes lure { 50% { box-shadow: 0 4px 0 #8a5a12, 0 0 0 6px rgba(240, 185, 74, 0.28), 0 0 32px rgba(240, 185, 74, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5); } }
+@keyframes sheen { 60%, 100% { transform: translateX(100%); } }
 @keyframes bob { 50% { transform: translateY(-3px); } }
 @keyframes risk { 50% { border-color: var(--danger); background: rgba(229, 72, 77, 0.16); } }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }

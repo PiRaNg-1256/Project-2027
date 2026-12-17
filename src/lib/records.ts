@@ -1,6 +1,6 @@
 // Records and insights, computed only from the player's own logs.
 import { RANK_LEVEL, Stat } from './content';
-import { isRestDay, itemsFor, need, nextRank, State, target, totals, weekKey } from './engine';
+import { due, isDone, isRestDay, itemsFor, need, nextRank, State, totals, weekKey } from './engine';
 import { addDays, dayKey, fmtDay, weekday, WEEKDAYS } from './time';
 
 export type Cell = { day: string; status: 'clear' | 'rest' | 'held' | 'miss' | 'today' | 'future' | 'before' };
@@ -73,8 +73,8 @@ export function insights(s: State, now: number): Insight[] {
 
   const recent = past.slice(0, 30);
   const items = s.daily.map(i => {
-    const days = recent.filter(d => itemsFor(s, d, today).some(x => x.id === i.id));
-    const done = days.filter(d => s.days[d]?.cleared || (s.days[d]?.p[i.id] || 0) >= target(i, s.days[d])).length;
+    const days = recent.filter(d => due(i, d) && itemsFor(s, d, today).some(x => x.id === i.id));
+    const done = days.filter(d => s.days[d]?.cleared || isDone(i, s.days[d])).length;
     return { name: i.name, n: days.length, r: days.length ? done / days.length : 1 };
   }).filter(x => x.n >= 7).sort((a, b) => a.r - b.r);
   if (items.length && items[0].r < 0.9) out.push({ label: 'Weakest objective', value: items[0].name, detail: `Done on ${pct(items[0].r)} of the last ${items[0].n} days` });

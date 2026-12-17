@@ -1,13 +1,16 @@
 // Rewarded ads (AdMob) and the premium plan (RevenueCat). Both degrade to safe no-ops.
-import { AdMob, AdmobConsentStatus } from '@capacitor-community/admob';
-import { Purchases, PurchasesPackage } from '@revenuecat/purchases-capacitor';
+import { AdMob, AdmobConsentStatus, MaxAdContentRating } from '@capacitor-community/admob';
+import { PRODUCT_CATEGORY, Purchases, PurchasesPackage, PurchasesStoreProduct } from '@revenuecat/purchases-capacitor';
 import { CAN_BUY, ENTITLEMENT, native, platform, RC_KEY, REWARDED_ID, ADS_ARE_TEST } from './config';
 
 /* ---------- rewarded ads ---------- */
 
-// India's DPDP Act s.9(3) bars targeted ads aimed at under-18s from 13 May 2027, and the app never asks an age,
-// so every ad is non-personalised. Lower eCPM, no age gate, no children's data.
-const AD = { adId: REWARDED_ID, isTesting: ADS_ARE_TEST, npa: true };
+// Personalised ads only for players who said they are 18 or older (India's DPDP Act s.9(3) bars targeted ads
+// at under-18s). Unknown age counts as under 18; under 13 is also tagged child-directed for Google Play.
+let age = 0;
+export const setAdAge = (a: number) => { age = a; };
+const adult = () => age >= 18;
+const AD = () => ({ adId: REWARDED_ID, isTesting: ADS_ARE_TEST, npa: !adult() });
 
 let adsReady: Promise<boolean> | null = null;
 let loaded = false;
@@ -17,13 +20,17 @@ export function initAds() {
   if (!native) return Promise.resolve(false);
   adsReady ??= (async () => {
     try {
-      const info = await AdMob.requestConsentInfo();
+      const info = await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: !adult() });
       if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) await AdMob.showConsentForm();
       if (platform === 'ios') {
         const t = await AdMob.trackingAuthorizationStatus();
         if (t.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
       }
-      await AdMob.initialize({ initializeForTesting: ADS_ARE_TEST });
+      // shortcut: these tags are read once at start, so an age change applies from the next launch
+      await AdMob.initialize({
+        initializeForTesting: ADS_ARE_TEST, tagForUnderAgeOfConsent: !adult(), tagForChildDirectedTreatment: age > 0 && age < 13,
+        maxAdContentRating: adult() ? undefined : age > 0 && age < 13 ? MaxAdContentRating.General : MaxAdContentRating.ParentalGuidance,
+      });
       preload();
       return true;
     } catch {
@@ -35,7 +42,7 @@ export function initAds() {
 
 function preload() {
   if (loaded) return;
-  AdMob.prepareRewardVideoAd(AD)
+  AdMob.prepareRewardVideoAd(AD())
     .then(() => { loaded = true; })
     .catch(() => { loaded = false; });
 }
@@ -54,7 +61,7 @@ export async function watchAd(): Promise<'rewarded' | 'skipped' | 'unavailable'>
   }
   if (!(await initAds())) return 'unavailable';
   try {
-    if (!loaded) await AdMob.prepareRewardVideoAd(AD);
+    if (!loaded) await AdMob.prepareRewardVideoAd(AD());
     loaded = false;
     await AdMob.showRewardVideoAd();
     return 'rewarded';
@@ -68,7 +75,12 @@ export async function watchAd(): Promise<'rewarded' | 'skipped' | 'unavailable'>
 /* ---------- premium ---------- */
 
 let rcReady: Promise<boolean> | null = null;
-export function initPurchases(onChange: (active: boolean) => void) {
+export type Tx = { tx: string; product: string; at: string };
+const txs = (info: { nonSubscriptionTransactions: { transactionIdentifier: string; productIdentifier: string; purchaseDate: string }[] }): Tx[] =>
+  info.nonSubscriptionTransactions.map(t => ({ tx: t.transactionIdentifier, product: t.productIdentifier, at: t.purchaseDate }));
+
+/** onTx receives every one-time purchase on the store account; the engine grants each transaction once. */
+export function initPurchases(onChange: (active: boolean) => void, onTx: (list: Tx[]) => void) {
   if (!native || !CAN_BUY) return Promise.resolve(false);
   rcReady ??= (async () => {
     try {
@@ -76,6 +88,7 @@ export function initPurchases(onChange: (active: boolean) => void) {
       await Purchases.addCustomerInfoUpdateListener(info => onChange(!!info.entitlements.active[ENTITLEMENT]));
       const { customerInfo } = await Purchases.getCustomerInfo();
       onChange(!!customerInfo.entitlements.active[ENTITLEMENT]);
+      onTx(txs(customerInfo));
       return true;
     } catch {
       return false;
@@ -132,3 +145,30 @@ export async function restore(): Promise<boolean> {
 }
 
 const env = import.meta.env;
+
+/* ---------- packs (one-time products) ---------- */
+
+const products: Record<string, PurchasesStoreProduct> = {};
+/** Store prices for the given product ids, as the store formats them. */
+export async function packPrices(ids: string[]): Promise<Record<string, string>> {
+  if (!native) return env.DEV ? { pack_beginner: '$0.99', pack_starter: '$4.99', pack_season: '$2.99' } : {};
+  if (!(await rcReady)) return {};
+  try {
+    const { products: list } = await Purchases.getProducts({ productIdentifiers: ids, type: PRODUCT_CATEGORY.NON_SUBSCRIPTION });
+    for (const p of list) products[p.identifier] = p;
+    return Object.fromEntries(list.map(p => [p.identifier, p.priceString]));
+  } catch {
+    return {};
+  }
+}
+export async function buyPack(product: string): Promise<Tx[] | 'cancelled' | 'failed'> {
+  if (!native) return env.DEV ? [{ tx: 'dev-' + Date.now(), product, at: new Date().toISOString() }] : 'failed';
+  const p = products[product];
+  if (!p) return 'failed';
+  try {
+    const r = await Purchases.purchaseStoreProduct({ product: p });
+    return txs(r.customerInfo);
+  } catch (e) {
+    return (e as { userCancelled?: boolean })?.userCancelled ? 'cancelled' : 'failed';
+  }
+}

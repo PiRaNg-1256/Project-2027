@@ -4,7 +4,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
 import { native } from './config';
-import { activeRun, dailyDone, isRestDay, State, streaks } from './engine';
+import { activeRun, dailyDone, dueItems, isRestDay, State, streaks } from './engine';
 import { addDays, dayKey, parse } from './time';
 
 /* ---------- storage: two slots written alternately, the newest valid one wins ---------- */
@@ -86,7 +86,7 @@ export function sound(name: keyof typeof NOTES) {
 
 /* ---------- local notifications ---------- */
 
-const MORNING = 100, WARNING = 200, DUNGEON = 300;
+const MORNING = 100, WARNING = 200, DUNGEON = 300, PRAYER = 400, LAST = 499;
 let channelReady = false;
 
 export async function askNotifications() {
@@ -115,16 +115,24 @@ export async function planNotifications(s: State, now = Date.now()) {
       channelReady = true;
     }
     const pending = await LocalNotifications.getPending();
-    const ours = pending.notifications.filter(n => n.id >= MORNING && n.id <= DUNGEON);
+    const ours = pending.notifications.filter(n => n.id >= MORNING && n.id <= LAST);
     if (ours.length) await LocalNotifications.cancel({ notifications: ours.map(n => ({ id: n.id })) });
 
     const today = dayKey(now, s.settings.resetHour);
-    const n = s.daily.length;
     const streak = streaks(s, today).current;
+    const prays = s.daily.some(i => i.name === 'Prayer') ? s.settings.prayers.slice(0, 7) : [];
     const list = [];
     for (let i = 0; i < 7; i++) {
       const day = addDays(today, i);
+      prays.forEach((t, k) => {
+        const when = at(day, t, s.settings.resetHour);
+        if (when.getTime() > now) list.push({
+          id: PRAYER + i * 10 + k, title: 'Hour of prayer', body: '[ Your prayer is due. Mark it when it is done. ]',
+          schedule: { at: when, allowWhileIdle: true }, channelId: 'system',
+        });
+      });
       if (isRestDay(s, day)) continue;
+      const n = dueItems(s, day).length;
       if (s.settings.remindAt) {
         const when = at(day, s.settings.remindAt, s.settings.resetHour);
         if (when.getTime() > now) list.push({

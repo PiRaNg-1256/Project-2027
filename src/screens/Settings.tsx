@@ -1,16 +1,55 @@
-import { Download, Upload } from 'lucide-react';
+import { Download, Plus, Upload, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { APP_NAME, CAN_BUY, native, platform, PRIVACY_URL } from '../lib/config';
 import { PENALTIES } from '../lib/content';
 import { askNotifications, shareFile } from '../lib/device';
-import { fresh, Settings as S, State, today } from '../lib/engine';
-import { privacyOptions, restore } from '../lib/money';
+import { applyBody, Body, fresh, nutrition, Settings as S, State, today } from '../lib/engine';
+import { privacyOptions, restore, setAdAge } from '../lib/money';
 import { go, replaceState, setPremium, toast, update, useGame } from '../lib/store';
 import { WEEKDAYS } from '../lib/time';
-import { cx, Field, Hold, Seg, Sheet, Toggle, Win } from '../ui/kit';
+import { cx, Field, fmt, Hold, Seg, Sheet, Toggle, Win } from '../ui/kit';
 import { DailyEditor } from './DailyEditor';
 import { Paywall } from './Shop';
 import { Top } from './Top';
+
+const ACT = ['Mostly sitting', 'Lightly active', 'Active', 'Very active'];
+export const BODY0: Body = { sex: 'm', cm: 170, kg: 70, act: 1, goal: 'keep' };
+const clamp = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(v) || lo)));
+
+/** Body profile inputs with a live preview of the targets they produce. */
+export function BodyForm({ body, age, onChange }: { body: Body; age: number; onChange: (b: Body) => void }) {
+  const set = (p: Partial<Body>) => onChange({ ...body, ...p });
+  const n = nutrition(body, age);
+  return (
+    <div className="stack">
+      <Field label="Sex" hint="Used only for the energy formula"><Seg label="Sex" value={body.sex} onChange={v => set({ sex: v })} options={[{ v: 'm', l: 'Male' }, { v: 'f', l: 'Female' }]} /></Field>
+      <div className="row wrap">
+        <Field label="Height, cm"><input type="number" inputMode="numeric" min={120} max={230} defaultValue={body.cm} onBlur={e => set({ cm: clamp(e.target.value, 120, 230) })} /></Field>
+        <Field label="Weight, kg"><input type="number" inputMode="numeric" min={30} max={250} defaultValue={body.kg} onBlur={e => set({ kg: clamp(e.target.value, 30, 250) })} /></Field>
+      </div>
+      <Field label="Activity"><Seg label="Activity" value={body.act} onChange={v => set({ act: v })} options={ACT.map((l, v) => ({ v: v as Body['act'], l }))} /></Field>
+      <Field label="Goal" hint={age > 0 && age < 18 ? 'Under 18 the System sets maintenance targets only.' : undefined}>
+        <Seg label="Goal" value={body.goal} onChange={v => set({ goal: v })} options={[{ v: 'lose', l: 'Lose fat' }, { v: 'keep', l: 'Maintain' }, { v: 'gain', l: 'Build muscle' }]} />
+      </Field>
+      <p className="body-preview mono small">{fmt(n.kcal)} kcal {n.goal === 'gain' ? 'goal' : 'limit'} · {n.protein} g protein · {n.water} glasses of water</p>
+    </div>
+  );
+}
+
+/** Editable list of daily prayer times. */
+export function PrayerTimes({ times, onChange }: { times: string[]; onChange: (t: string[]) => void }) {
+  return (
+    <div className="stack-s">
+      {times.map((t, i) => (
+        <div className="row" key={i}>
+          <input type="time" aria-label={`Prayer ${i + 1}`} value={t} onChange={e => e.target.value && onChange(times.map((x, j) => (j === i ? e.target.value : x)))} />
+          {times.length > 1 && <button type="button" className="icon-btn" aria-label={`Remove prayer ${i + 1}`} onClick={() => onChange(times.filter((_, j) => j !== i))}><X size={16} strokeWidth={1.5} /></button>}
+        </div>
+      ))}
+      {times.length < 7 && <button type="button" className="btn btn-sm btn-ghost" onClick={() => onChange([...times, '12:00'])}><Plus size={16} strokeWidth={1.5} />Add a time</button>}
+    </div>
+  );
+}
 
 const hours = Array.from({ length: 7 }, (_, h) => ({ v: h, l: h ? `${h}:00` : 'Midnight' }));
 
@@ -23,6 +62,13 @@ export function Settings() {
   const [erase, setErase] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const custom = !PENALTIES.includes(s.settings.penalty);
+  const [body, setBody] = useState<Body>(s.body ?? BODY0);
+  const prayer = s.daily.find(i => i.name === 'Prayer');
+  const setPrayers = (t: string[]) => update(d => {
+    d.settings.prayers = [...t].sort();
+    const p = d.daily.find(i => i.name === 'Prayer');
+    if (p) p.target = t.length;
+  });
 
   const exportData = async () => {
     try {
@@ -49,6 +95,14 @@ export function Settings() {
         <Win title="Player">
           <div className="win-body stack">
             <Field label="Name"><input defaultValue={s.player.name} maxLength={24} onBlur={e => e.target.value.trim() && update(d => { d.player.name = e.target.value.trim(); })} /></Field>
+            <Field label="Age" hint="Sets safe nutrition targets and which ads you can be shown. It stays on this device.">
+              <input type="number" inputMode="numeric" min={5} max={120} defaultValue={s.player.age || ''} onBlur={e => {
+                const a = clamp(e.target.value, 5, 120);
+                if (!e.target.value || a === s.player.age) return;
+                setAdAge(a);
+                update(d => { d.player.age = a; applyBody(d); });
+              }} />
+            </Field>
             <button type="button" className="btn" onClick={() => setEditing(true)}>Edit daily quest</button>
             <Field label="Penalty quest" hint="Issued when a daily quest is missed. Make it something you would rather not do.">
               <select value={custom ? 'custom' : s.settings.penalty} onChange={e => set({ penalty: e.target.value === 'custom' ? 'My penalty' : e.target.value })}>
@@ -59,6 +113,22 @@ export function Settings() {
             {custom && <Field label="Custom penalty"><input defaultValue={s.settings.penalty} maxLength={50} onBlur={e => e.target.value.trim() && set({ penalty: e.target.value.trim() })} /></Field>}
           </div>
         </Win>
+
+        <Win title="Body profile" meta={s.body ? undefined : 'Not set'}>
+          <div className="win-body stack">
+            <BodyForm body={body} age={s.player.age} onChange={setBody} />
+            <button type="button" className="btn btn-sm" onClick={() => { update(d => { d.body = body; applyBody(d); }); toast('[ Nutrition targets updated. ]'); }}>Save and update targets</button>
+          </div>
+        </Win>
+
+        {prayer && (
+          <Win title="Prayer times">
+            <div className="win-body stack-s">
+              <PrayerTimes times={s.settings.prayers.length ? s.settings.prayers : ['06:00']} onChange={setPrayers} />
+              <span className="field-h">A reminder arrives at each time. The daily prayer count follows how many you set.</span>
+            </div>
+          </Win>
+        )}
 
         <Win title="Schedule">
           <div className="win-body stack">

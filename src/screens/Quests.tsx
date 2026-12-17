@@ -1,10 +1,12 @@
-import { Check, ChevronRight, Lock, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, Clock, Lock, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { FREE_GATE_LIMIT, GATE_XP, QUEST_XP, Rank, RANKS, Stat, STATS } from '../lib/content';
-import { clearGate, completeQuest, Gate, Quest, questDue, State, today, uid } from '../lib/engine';
+import { ARCS, arcReward, FREE_GATE_LIMIT, GATE_XP, QUEST_XP, Rank, RANKS, SEASON_FINAL, Stat, STATS } from '../lib/content';
+import {
+  arcDay, arcOpen, claimable, claimMission, clearGate, completeQuest, endArc, Gate, missions, Quest, questDue, questGold, seasonEnd, seasonName, startArc, State, today, uid,
+} from '../lib/engine';
 import { toast, update, useGame } from '../lib/store';
-import { addDays, diffDays, fmtDay, WEEKDAYS } from '../lib/time';
-import { Bar, cx, Empty, Field, Hold, Seg, Sheet, StatPick, Win } from '../ui/kit';
+import { addDays, diffDays, fmtDay, parse, WEEKDAYS } from '../lib/time';
+import { Bar, cx, Empty, Field, fmt, Hold, Seg, Sheet, StatPick, useNow, wait, Win } from '../ui/kit';
 import { Paywall } from './Shop';
 import { Top } from './Top';
 
@@ -160,16 +162,103 @@ function GateCard({ g, s, onOpen }: { g: Gate; s: State; onOpen: () => void }) {
   );
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const gift = (gold: number, boxes: number) => `${fmt(gold)} gold · ${boxes} box${boxes > 1 ? 'es' : ''}`;
+
+/** The season: ten missions this calendar month, one big reward for clearing them all, and a real end time. */
+function Season({ s, onPay }: { s: State; onPay: () => void }) {
+  const now = useNow(1000);
+  const day = today(s, now);
+  const list = missions(s, day);
+  const done = list.filter(m => m.claimed).length;
+  const final = !!s.claims['season:' + day.slice(0, 7)];
+  return (
+    <div className="stack">
+      <Win className="season" title={seasonName(day)} meta={<span className="num season-t"><Clock size={14} strokeWidth={2} aria-hidden="true" />ends in {wait(seasonEnd(s, day) - now)}</span>}>
+        <div className="win-body stack-s">
+          <div className="row wrap"><span className="t2 small grow">{done} of {list.length} missions claimed</span><span className="t3 small mono">unclaimed rewards end with the season</span></div>
+          <Bar value={done} max={list.length} label="Season progress" />
+        </div>
+        <ul className="list">
+          {list.map(m => (
+            <li key={m.id} className={cx('li mission', m.claimed && 'li-done', m.ready && 'ready')}>
+              <span className="grow stack-s">
+                <span className="li-text">{m.name}</span>
+                <Bar value={Math.min(m.value, m.goal)} max={m.goal} tone={m.claimed ? 'muted' : undefined} label={m.name} />
+                <span className="t3 small mono">
+                  {fmt(Math.min(m.value, m.goal))}/{fmt(m.goal)}{m.metric === 'focus' ? ' min' : ''} · {gift(m.gold, m.boxes)}
+                  <span className={cx('lane', !s.premium.active && 'locked')}> · +1 box Ascendant{!s.premium.active && <Lock size={12} strokeWidth={2} aria-label="locked" />}</span>
+                </span>
+              </span>
+              {m.claimed ? <Check size={18} strokeWidth={2} className="t3" aria-label="Claimed" />
+                : <button type="button" className={cx('btn btn-sm', m.ready && 'btn-primary btn-claim')} disabled={!m.ready} onClick={() => update((d, n) => claimMission(d, n, m.id))}>Claim</button>}
+            </li>
+          ))}
+          <li className={cx('li mission final', final && 'li-done')}>
+            <span className="grow stack-s">
+              <span className="li-text">Season reward</span>
+              <span className="t3 small mono">{gift(SEASON_FINAL.gold, SEASON_FINAL.boxes)} · {SEASON_FINAL.freezes} freeze · the title Veteran of {seasonName(day).slice(10)}</span>
+            </span>
+            {final ? <Check size={18} strokeWidth={2} className="t3" aria-label="Claimed" />
+              : <button type="button" className={cx('btn btn-sm', done === list.length && 'btn-primary btn-claim')} disabled={done < list.length} onClick={() => update((d, n) => claimMission(d, n, 'final'))}>Claim</button>}
+          </li>
+        </ul>
+      </Win>
+      {!s.premium.active && <button type="button" className="link small" onClick={onPay}>Ascendant adds a box to every mission</button>}
+    </div>
+  );
+}
+
+function Arcs({ s, onPay }: { s: State; onPay: () => void }) {
+  const day = today(s, Date.now());
+  const month = parse(day).getMonth();
+  return (
+    <div className="gates">
+      {ARCS.map(a => {
+        const active = s.arc?.id === a.id;
+        const r = arcReward(a);
+        const done = Object.keys(s.claims).some(k => k.startsWith(`arc:${a.id}:`));
+        const open = arcOpen(s, a.id, day);
+        const why = active ? '' : s.arc ? 'Another arc is running' : a.premium && !s.premium.active ? 'Ascendant'
+          : a.months && !a.months.includes(month) ? `Opens in ${MONTHS[a.months.find(m => m > month) ?? a.months[0]]}`
+          : a.afterBreak && !s.claims['broke'] ? 'Unlocks after a lost streak' : '';
+        return (
+          <Win key={a.id} className={cx('arc', active && 'win-accent')} title={a.name} meta={<span className="num">{a.days} days</span>}>
+            <div className="win-body stack-s">
+              <p className="t2 small">{a.blurb}.</p>
+              {!!a.adds.length && <p className="t3 small">Adds to your daily quest: {a.adds.join(', ')}</p>}
+              <p className="t3 small mono">{fmt(r.gold)} gold · {r.boxes} boxes{r.freezes ? ` · ${r.freezes} freeze` : ''} · title {a.title}{done ? ' · earned' : ''}</p>
+              {active ? (
+                <>
+                  <Bar value={Math.min(arcDay(s, day), a.days)} max={a.days} label={`${a.name} progress`} />
+                  <div className="row"><span className="t2 small grow num">Day {Math.min(arcDay(s, day), a.days)} of {a.days}</span>
+                    <Hold className="btn-sm btn-ghost" onDone={() => update(d => endArc(d))} label={`Hold to abandon ${a.name}`}>Abandon</Hold></div>
+                </>
+              ) : open ? (
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => update((d, n) => { if (startArc(d, n, a.id)) toast(`[ ${a.name} begins. Day 1 of ${a.days}. ]`); })}>Begin the arc today</button>
+              ) : (
+                <button type="button" className="btn btn-sm" disabled={why !== 'Ascendant'} onClick={onPay}>{why === 'Ascendant' && <Lock size={14} strokeWidth={1.5} />}{why}</button>
+              )}
+            </div>
+          </Win>
+        );
+      })}
+    </div>
+  );
+}
+
 export function Quests() {
   const s = useGame();
-  const [tab, setTab] = useState<'quests' | 'gates'>('quests');
+  const [tab, setTab] = useState<'season' | 'arcs' | 'quests' | 'gates'>('season');
   const [editQ, setEditQ] = useState<Quest | 'new' | null>(null);
   const [gate, setGate] = useState<Gate | 'new' | null>(null);
   const [pay, setPay] = useState(false);
   const day = today(s, Date.now());
-  const active = s.quests.filter(q => !q.archived);
+  const active = s.quests.filter(q => !q.archived && !q.sys);
   const repeating = active.filter(q => q.days);
   const once = active.filter(q => !q.days && !Object.keys(q.done).some(d => d < day));
+  const sys = s.quests.filter(q => q.sys && questDue(q, day));
+  const ready = claimable(s, day);
   const openGates = s.gates.filter(g => !g.cleared);
   const gateLocked = !s.premium.active && openGates.length >= FREE_GATE_LIMIT;
 
@@ -180,7 +269,7 @@ export function Quests() {
         <span className="rank-tag">{q.rank}</span>
         <button type="button" className="grow li-text li-btn" onClick={() => setEditQ(q)}>
           {q.title}
-          <span className="t3 small mono"> · {q.days ? (q.days.length === 7 ? 'daily' : q.days.map(d => WEEKDAYS[d]).join(' ')) : 'once'} · {STATS[q.stat].short}</span>
+          <span className="t3 small mono"> · {q.sys ? `${QUEST_XP[q.rank]} XP · ${questGold(q)} gold` : q.days ? (q.days.length === 7 ? 'daily' : q.days.map(d => WEEKDAYS[d]).join(' ')) : 'once'} · {STATS[q.stat].short}</span>
         </button>
         {due && (q.done[day]
           ? <button type="button" className="tick on" aria-label={`Undo ${q.title}`} onClick={() => update((d, n) => completeQuest(d, n, q.id, false))}><Check size={16} strokeWidth={2} /></button>
@@ -193,15 +282,21 @@ export function Quests() {
     <div className="page">
       <Top title="Quests" sub={`${active.length} quests · ${openGates.length} open gates`} />
       <div className="row">
-        <Seg label="View" value={tab} onChange={setTab} options={[{ v: 'quests', l: 'Side quests' }, { v: 'gates', l: 'Gates' }]} />
+        <Seg label="View" value={tab} onChange={setTab} options={[
+          { v: 'season', l: <>Season{ready > 0 && <i className="count num">{ready}</i>}</> }, { v: 'arcs', l: 'Arcs' }, { v: 'quests', l: 'Side quests' }, { v: 'gates', l: 'Gates' }]} />
         <span className="grow" />
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => (tab === 'quests' ? setEditQ('new') : gateLocked ? setPay(true) : setGate('new'))}>
-          {tab === 'gates' && gateLocked ? <Lock size={16} strokeWidth={1.5} /> : <Plus size={16} strokeWidth={1.5} />}
-          {tab === 'quests' ? 'New quest' : 'New gate'}
-        </button>
+        {(tab === 'quests' || tab === 'gates') && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => (tab === 'quests' ? setEditQ('new') : gateLocked ? setPay(true) : setGate('new'))}>
+            {tab === 'gates' && gateLocked ? <Lock size={16} strokeWidth={1.5} /> : <Plus size={16} strokeWidth={1.5} />}
+            {tab === 'quests' ? 'New quest' : 'New gate'}
+          </button>
+        )}
       </div>
-      {tab === 'quests' ? (
+      {tab === 'season' ? <Season s={s} onPay={() => setPay(true)} /> : tab === 'arcs' ? <Arcs s={s} onPay={() => setPay(true)} /> : tab === 'quests' ? (
         <div className="cols">
+          <Win title="From the System" meta={sys.length ? `ends ${fmtDay(sys[0].until!, { weekday: 'long' })}` : undefined}>
+            {sys.length ? <ul className="list">{sys.map(row)}</ul> : <Empty title="All done this week">Three new side quests arrive on Monday.</Empty>}
+          </Win>
           <Win title="Repeating" meta={`${repeating.length}`}>
             {repeating.length ? <ul className="list">{repeating.map(row)}</ul> : <Empty title="No repeating quests">Habits that are not part of the daily quest, like gym on Mon, Wed, Fri.</Empty>}
           </Win>
@@ -221,7 +316,7 @@ export function Quests() {
       )}
       {editQ && <QuestSheet quest={editQ === 'new' ? undefined : editQ} onClose={() => setEditQ(null)} />}
       {gate && <GateSheet gate={gate === 'new' ? undefined : gate} onClose={() => setGate(null)} />}
-      {pay && <Paywall onClose={() => setPay(false)} reason="Open more than three gates at once" />}
+      {pay && <Paywall onClose={() => setPay(false)} reason={tab === 'gates' ? 'Open more than three gates at once' : undefined} />}
     </div>
   );
 }

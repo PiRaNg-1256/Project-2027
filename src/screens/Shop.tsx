@@ -1,21 +1,60 @@
-import { Check, Lock, Plus, Shield, Trash2 } from 'lucide-react';
+import { Check, Clock, Lock, Plus, Shield, Snowflake, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CAN_BUY, PRIVACY_URL } from '../lib/config';
-import { SHOP, THEMES } from '../lib/content';
-import { BOX_ODDS, buy, openBox, shieldCap, spend, totals, uid } from '../lib/engine';
-import { buyPlan, Plan, plans, restore } from '../lib/money';
-import { setPremium, toast, update, useGame } from '../lib/store';
-import { AdButton, BoxArt, cx, Empty, fmt, Sheet, Win } from '../ui/kit';
+import { FREEZE_DAYS, PACKS, packWorth, SHOP, THEMES } from '../lib/content';
+import { BOX_ODDS, boxNotice, buy, offers, shieldCap, spend, today, totals, uid, useFreeze } from '../lib/engine';
+import { buyPlan, packPrices, Plan, plans, restore } from '../lib/money';
+import { purchasePack, setPremium, toast, update, useGame } from '../lib/store';
+import { fmtDay } from '../lib/time';
+import { AdButton, BoxArt, cx, Empty, fmt, Sheet, useNow, wait, Win } from '../ui/kit';
 import { Top } from './Top';
 
 const PERKS = [
-  'No ads. Every rewarded bonus is granted directly, within the same daily limits',
+  'No ads. Every reward boost is applied with one tap, up to 10 a day',
+  'An extra random box on every season mission',
+  'Villain arc and Monk mode',
   'Three streak shields every month, and room to hold five',
   'Two random boxes for each daily clear instead of one',
   'Insights and a full year of records',
   'Unlimited open gates (free players hold three)',
   'Crimson gate, Sovereign ivory and Abyss themes',
 ];
+
+let priceCache: Promise<Record<string, string>> | null = null;
+function usePrice(product: string) {
+  const [p, setP] = useState('');
+  useEffect(() => { void (priceCache ??= packPrices(PACKS.map(x => x.product))).then(m => setP(m[product] || '')); }, [product]);
+  return p;
+}
+
+/** A pack on sale: real contents, its gold value at the merchant, and the real time it ends. */
+export function OfferCard({ o }: { o: ReturnType<typeof offers>[number] }) {
+  const now = useNow(1000);
+  const price = usePrice(o.pack.product);
+  const [busy, setBusy] = useState(false);
+  const p = o.pack;
+  return (
+    <Win className="offer" title={p.name} meta={<span className="offer-t num"><Clock size={14} strokeWidth={2} aria-hidden="true" />{wait(o.until - now)}</span>}>
+      <div className="offer-b">
+        <BoxArt size={88} />
+        <div className="stack-s grow">
+          <ul className="offer-list">
+            <li><b className="num">{fmt(p.gold)}</b> gold</li>
+            <li><b className="num">{p.boxes}</b> random boxes</li>
+            <li><b className="num">{p.shields}</b> streak shields</li>
+            <li><b className="num">{p.freezes}</b> streak freezes</li>
+          </ul>
+          <p className="t3 small">{p.blurb}. Worth {fmt(packWorth(p))} gold at the merchant. {p.id === 'season' ? 'One per season' : 'One per player'}.</p>
+        </div>
+      </div>
+      <div className="win-body offer-buy">
+        {CAN_BUY
+          ? <button type="button" className="btn btn-primary btn-claim" disabled={busy || !price} onClick={async () => { setBusy(true); await purchasePack(p.id); setBusy(false); }}>{busy ? 'Contacting the store' : price ? `Get it for ${price}` : 'Loading price'}</button>
+          : <p className="t3 small">Purchases are not available in this version of the app.</p>}
+      </div>
+    </Win>
+  );
+}
 
 export function Paywall({ onClose, reason }: { onClose: () => void; reason?: string }) {
   const [list, setList] = useState<Plan[] | null>(null);
@@ -99,13 +138,16 @@ export function Shop() {
   const cap = shieldCap(s);
   const open = () => {
     setOpening(true);
-    setTimeout(() => { setOpening(false); update((d, n) => [{ kind: 'loot', loot: openBox(d, n, false) }]); }, 420);
+    setTimeout(() => { setOpening(false); update((d, n) => boxNotice(d, n, false)); }, 420);
   };
+  const now = Date.now();
+  const day = today(s, now);
   const redemptions = s.awards.filter(a => a.k.startsWith('spend:') && a.label.startsWith('Reward: ')).slice(-5).reverse();
   return (
     <div className="page">
       <Top title="Shop" sub={`${fmt(t.gold)} gold`} />
       <div className="cols">
+        {offers(s, now).map(o => <OfferCard key={o.key} o={o} />)}
         <Win title="Inventory" className="inv-win">
           <div className="inv">
             <BoxArt opening={opening} />
@@ -114,7 +156,7 @@ export function Shop() {
               <p className="t3 small">One for every daily clear. Odds: {BOX_ODDS.slice().reverse().map(o => <span key={o.tier} className={'odds odds-' + o.tier}>{o.tier} {Math.round(o.p * 100)}%</span>)}</p>
               <div className="row wrap">
                 <button type="button" className="btn btn-primary btn-sm" disabled={s.inv.boxes < 1 || opening} onClick={open}>Open a box</button>
-                <AdButton slot="box" grant={(d, n) => [{ kind: 'loot', loot: openBox(d, n, true) }]}>Bonus box</AdButton>
+                <AdButton slot="box" grant={(d, n) => boxNotice(d, n, true)}>Bonus box</AdButton>
               </div>
             </div>
           </div>
@@ -123,6 +165,12 @@ export function Shop() {
             <span className="grow"><span className="t1">Streak shields</span><span className="t3 small block">Protect one missed day from the penalty</span></span>
             <span className="num t1">{s.inv.shields} <span className="t3">/ {cap}</span></span>
           </div>
+          <div className="win-body row shield-row">
+            <Snowflake size={18} strokeWidth={1.5} aria-hidden="true" />
+            <span className="grow"><span className="t1">Streak freezes <span className="num t3">{s.inv.freezes}</span></span>
+              <span className="t3 small block">{s.freezeTo >= day ? `Frozen through ${fmtDay(s.freezeTo, { weekday: 'long', month: 'short', day: 'numeric' })}` : `Protects the next ${FREEZE_DAYS} days in advance, for travel or illness`}</span></span>
+            <button type="button" className="btn btn-sm" disabled={s.inv.freezes < 1} onClick={() => update((d, n) => { if (useFreeze(d, n)) toast(`[ Streak frozen for ${FREEZE_DAYS} days. ]`); })}>{s.freezeTo >= day ? 'Extend' : 'Use'}</button>
+          </div>
         </Win>
 
         <Win title="Merchant">
@@ -130,6 +178,10 @@ export function Shop() {
             <li className="li">
               <span className="grow li-text">Streak shield<span className="t3 small block">Hold at most {cap}</span></span>
               <button type="button" className="btn btn-sm" disabled={t.gold < SHOP.shield || s.inv.shields >= cap} onClick={() => update((d, n) => { if (buy(d, n, 'shield')) toast('[ Shield acquired. ]'); })}><span className="num">{SHOP.shield}</span> gold</button>
+            </li>
+            <li className="li">
+              <span className="grow li-text">Streak freeze<span className="t3 small block">Covers {FREEZE_DAYS} days in a row</span></span>
+              <button type="button" className="btn btn-sm" disabled={t.gold < SHOP.freeze} onClick={() => update((d, n) => { if (buy(d, n, 'freeze')) toast('[ Freeze acquired. ]'); })}><span className="num">{SHOP.freeze}</span> gold</button>
             </li>
             <li className="li">
               <span className="grow li-text">Random box</span>

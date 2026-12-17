@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { APP_NAME, native } from '../lib/config';
-import { DailyItem, INTENSITY, PATHS, PENALTIES } from '../lib/content';
+import { DailyItem, Goal, INTENSITY, Lib, MIX_MAX, mixTracks, PENALTIES, TRACKS } from '../lib/content';
 import { askNotifications, sound } from '../lib/device';
-import { give, makeItem, State, today, weekKey } from '../lib/engine';
+import { applyBody, Body, give, issueSide, nutrition, State, today, uid, weekKey } from '../lib/engine';
 import { go, replaceState, startServices, toast, update } from '../lib/store';
 import { WEEKDAYS } from '../lib/time';
 import { cx, Field, reduced, Seg, Toggle } from '../ui/kit';
 import { ItemsEditor } from './DailyEditor';
+import { BODY0, BodyForm, PrayerTimes } from './Settings';
 
 const LINES = ['Signal received.', 'You have met the conditions to become a Player.', 'Accept?'];
-type Step = 'boot' | 'name' | 'path' | 'items' | 'rules' | 'notify' | 'done';
-const ORDER: Step[] = ['boot', 'name', 'path', 'items', 'rules', 'notify', 'done'];
+type Step = 'boot' | 'name' | 'age' | 'path' | 'body' | 'prayer' | 'items' | 'rules' | 'notify' | 'done';
+const ORDER: Step[] = ['boot', 'name', 'age', 'path', 'body', 'prayer', 'items', 'rules', 'notify', 'done'];
 
 function Typed({ lines, onDone }: { lines: string[]; onDone?: () => void }) {
   const [n, setN] = useState(reduced() ? lines.length : 0);
@@ -27,7 +28,10 @@ export function Awaken() {
   const [ready, setReady] = useState(false);
   const [declined, setDeclined] = useState(false);
   const [name, setName] = useState('');
-  const [path, setPath] = useState('warrior');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [age, setAge] = useState('');
+  const [body, setBody] = useState<Body>(BODY0);
+  const [prayers, setPrayers] = useState(['06:00', '19:00']);
   const [intensity, setIntensity] = useState('standard');
   const [items, setItems] = useState<DailyItem[]>([]);
   const [resetHour, setResetHour] = useState(0);
@@ -36,25 +40,44 @@ export function Awaken() {
   const [remind, setRemind] = useState(true);
   const [remindAt, setRemindAt] = useState('08:00');
   const file = useRef<HTMLInputElement>(null);
-  const next = () => setStep(ORDER[ORDER.indexOf(step) + 1]);
-  const back = () => setStep(ORDER[ORDER.indexOf(step) - 1]);
+  // body and prayer steps only appear when the chosen objectives need them
+  const skip = (st: Step) => (st === 'body' && !items.some(i => i.nut)) || (st === 'prayer' && !items.some(i => i.name === 'Prayer'));
+  const move = (dir: 1 | -1) => {
+    let i = ORDER.indexOf(step) + dir;
+    while (skip(ORDER[i])) i += dir;
+    setStep(ORDER[i]);
+  };
+  const next = () => move(1);
+  const back = () => move(-1);
+  const years = Number(age);
+  const track = picked.length === 1 ? TRACKS.find(t => t.id === picked[0]) : undefined;
 
   const choosePath = () => {
-    const p = PATHS.find(x => x.id === path)!;
     const m = INTENSITY.find(x => x.id === intensity)!.mult;
-    setItems(p.items.map(i => makeItem(i.name, i.stat, i.kind, i.kind === 'check' ? 1 : Math.max(i.step, Math.round((i.target * m) / i.step) * i.step), i.unit, i.step)));
-    next();
+    const src: Lib[] = track ? track.items : mixTracks(picked);
+    const list = src.map(i => ({ ...i, id: uid(), target: i.kind === 'check' || i.fixed ? i.target : Math.max(i.step, Math.round((i.target * m) / i.step) * i.step) }));
+    const diet: Goal = TRACKS.find(t => picked.includes(t.id) && t.diet)?.diet || 'keep';
+    setBody({ ...body, goal: diet });
+    setItems(list);
+    let i = ORDER.indexOf('path') + 1;
+    while ((ORDER[i] === 'body' && !list.some(x => x.nut)) || (ORDER[i] === 'prayer' && !list.some(x => x.name === 'Prayer'))) i++;
+    setStep(ORDER[i]);
   };
 
   const finish = () => {
     update((s, now) => {
       s.settings = { ...s.settings, resetHour, restDays: rest, penalty, remindAt: remind ? remindAt : '', warnAt: remind ? '21:00' : '' };
       const day = today(s, now);
+      const prayer = items.some(i => i.name === 'Prayer');
       Object.assign(s, {
-        ready: true, daily: items, questTitle: PATHS.find(x => x.id === path)!.title,
-        seen: day, scaleCheck: day, report: weekKey(day),
+        ready: true, questTitle: track?.title || 'Daily quest', seen: day, scaleCheck: day, report: weekKey(day),
+        daily: items.map(i => (i.name === 'Prayer' ? { ...i, target: prayers.length || i.target } : i)),
+        body: items.some(i => i.nut) ? body : null,
       });
-      s.player = { ...s.player, name: name.trim(), path, created: day };
+      if (prayer) s.settings.prayers = prayers;
+      s.player = { ...s.player, name: name.trim(), path: picked[0] || 'custom', tracks: picked, created: day, age: years };
+      applyBody(s);
+      issueSide(s, day);
       // head start: a bar that is already 40% full is one people finish (endowed progress)
       give(s, now, 'bonus:awaken', 40, 50, { label: 'Registration bonus' });
       s.inv.boxes += 1;
@@ -101,24 +124,68 @@ export function Awaken() {
           </form>
         )}
 
+        {step === 'age' && (
+          <form className="aw-step" onSubmit={e => { e.preventDefault(); if (years >= 5 && years <= 120) next(); }}>
+            <p className="voice">[ Calibrating the System to the Player. ]</p>
+            <h1>How old are you</h1>
+            <input autoFocus className="aw-input" inputMode="numeric" value={age} maxLength={3} placeholder="Age" aria-label="Your age" onChange={e => setAge(e.target.value.replace(/\D/g, ''))} />
+            <p className="t3 small">Sets safe nutrition targets and which ads you can be shown. It stays on this device.</p>
+            <div className="row aw-actions"><button type="button" className="btn btn-ghost" onClick={back}>Back</button><span className="grow" /><button type="submit" className="btn btn-primary" disabled={!(years >= 5 && years <= 120)}>Continue</button></div>
+          </form>
+        )}
+
         {step === 'path' && (
           <section className="aw-step">
-            <p className="voice">[ Choose the shape of your daily quest. ]</p>
-            <h1>Pick a path</h1>
-            <div className="paths" role="radiogroup" aria-label="Path">
-              {PATHS.map(p => (
-                <button type="button" role="radio" aria-checked={path === p.id} key={p.id} className={cx('path', path === p.id && 'on')} onClick={() => setPath(p.id)}>
-                  <span className="t1">{p.name}</span>
-                  <span className="t3 small">{p.blurb}</span>
-                </button>
-              ))}
+            <p className="voice">[ What does the Player want to grow? ]</p>
+            <h1>Choose your tracks</h1>
+            <p className="t2 small">Pick one, or mix up to {MIX_MAX}. The System builds your daily quest and weekly side quests from them.</p>
+            <div className="paths" role="group" aria-label="Tracks">
+              {TRACKS.map(p => {
+                const on = picked.includes(p.id);
+                return (
+                  <button type="button" aria-pressed={on} key={p.id} className={cx('path', on && 'on')}
+                    onClick={() => setPicked(on ? picked.filter(x => x !== p.id) : picked.length < MIX_MAX ? [...picked, p.id] : picked)}>
+                    <span className="t1">{p.name}{on && picked.length > 1 && <span className="path-n num">{picked.indexOf(p.id) + 1}</span>}</span>
+                    <span className="t3 small">{p.blurb}</span>
+                  </button>
+                );
+              })}
             </div>
-            {path !== 'custom' && (
-              <Field label="Intensity" hint={INTENSITY.find(i => i.id === intensity)!.note}>
-                <Seg label="Intensity" value={intensity} onChange={setIntensity} options={INTENSITY.map(i => ({ v: i.id, l: i.name }))} />
-              </Field>
-            )}
-            <div className="row aw-actions"><button type="button" className="btn btn-ghost" onClick={back}>Back</button><span className="grow" /><button type="button" className="btn btn-primary" onClick={choosePath}>Continue</button></div>
+            <Field label="Intensity" hint={INTENSITY.find(i => i.id === intensity)!.note}>
+              <Seg label="Intensity" value={intensity} onChange={setIntensity} options={INTENSITY.map(i => ({ v: i.id, l: i.name }))} />
+            </Field>
+            <div className="row aw-actions">
+              <button type="button" className="btn btn-ghost" onClick={back}>Back</button>
+              <button type="button" className="btn btn-ghost" onClick={() => { setPicked([]); setItems([]); setStep('items'); }}>Start blank</button>
+              <span className="grow" />
+              <button type="button" className="btn btn-primary" disabled={!picked.length} onClick={choosePath}>Continue</button>
+            </div>
+          </section>
+        )}
+
+        {step === 'body' && (
+          <section className="aw-step">
+            <p className="voice">[ Measuring the Player's vessel. ]</p>
+            <h1>Your body</h1>
+            <BodyForm body={body} age={years} onChange={setBody} />
+            <div className="row aw-actions">
+              <button type="button" className="btn btn-ghost" onClick={back}>Back</button><span className="grow" />
+              <button type="button" className="btn btn-primary" onClick={() => {
+                const n = nutrition(body, years);
+                setItems(items.map(i => (i.nut ? { ...i, target: n[i.nut], limit: i.nut === 'kcal' ? n.goal !== 'gain' : i.limit } : i)));
+                next();
+              }}>Set my targets</button>
+            </div>
+          </section>
+        )}
+
+        {step === 'prayer' && (
+          <section className="aw-step">
+            <p className="voice">[ The System will keep your hours of prayer. ]</p>
+            <h1>Prayer times</h1>
+            <p className="t2 small">A reminder arrives at each time, and the daily prayer count follows how many you set.</p>
+            <PrayerTimes times={prayers} onChange={setPrayers} />
+            <div className="row aw-actions"><button type="button" className="btn btn-ghost" onClick={back}>Back</button><span className="grow" /><button type="button" className="btn btn-primary" onClick={next}>Continue</button></div>
           </section>
         )}
 
@@ -130,7 +197,7 @@ export function Awaken() {
             <ItemsEditor items={items} setItems={setItems} />
             <div className="row aw-actions">
               <button type="button" className="btn btn-ghost" onClick={back}>Back</button><span className="grow" />
-              <button type="button" className="btn btn-primary" disabled={!items.length || items.some(i => !i.name.trim())} onClick={next}>Continue</button>
+              <button type="button" className="btn btn-primary" disabled={!items.length || items.some(i => !i.name.trim())} onClick={() => setStep('rules')}>Continue</button>
             </div>
           </section>
         )}

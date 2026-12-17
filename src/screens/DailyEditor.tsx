@@ -5,7 +5,7 @@ import { makeItem, setProgress, today } from '../lib/engine';
 import { toast, update, useGame } from '../lib/store';
 import { cx, Field, Seg, Sheet, StatPick } from '../ui/kit';
 
-export const MAX_OBJECTIVES = 10;
+export const MAX_OBJECTIVES = 16;
 
 function ItemRow({ item, onChange, onRemove }: { item: DailyItem; onChange: (i: DailyItem) => void; onRemove: () => void }) {
   const [open, setOpen] = useState(false);

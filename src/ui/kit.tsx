@@ -37,7 +37,7 @@ export function useTween(value: number, ms = 700) {
   return shown;
 }
 
-const wait = (ms: number) => (ms >= 864e5 ? `${Math.floor(ms / 864e5)}d ${Math.floor((ms % 864e5) / 36e5)}h` : clock(ms));
+export const wait = (ms: number) => (ms >= 864e5 ? `${Math.floor(ms / 864e5)}d ${Math.floor((ms % 864e5) / 36e5)}h` : clock(ms));
 
 /**
  * A rewarded-ad offer. Every timer on it is real: `until` ends a time-limited offer,
