@@ -3,7 +3,7 @@ import { ReactNode } from 'react';
 import { isRestDay, streaks, today, totals } from '../lib/engine';
 import { go, useGame } from '../lib/store';
 import { dayBounds } from '../lib/time';
-import { cx, fmt } from '../ui/kit';
+import { cx, fmt, useTween } from '../ui/kit';
 
 /** Streak flame grows hotter at 7, 30 and 100 days: the longer it is, the more a miss would cost. */
 const flame = (n: number) => (n >= 100 ? 'f4' : n >= 30 ? 'f3' : n >= 7 ? 'f2' : n >= 1 ? 'f1' : 'f0');
@@ -17,6 +17,7 @@ export function Top({ title, sub, children }: { title: string; sub?: ReactNode; 
   const open = s.daily.length > 0 && !s.days[day]?.cleared && !isRestDay(s, day);
   const risk = open && streak > 0 && dayBounds(now, s.settings.resetHour).end - now < 3 * 3600e3;
   const p = t.into / t.need;
+  const gold = useTween(t.gold);
   return (
     <header className="top">
       <div className="hud">
@@ -33,7 +34,7 @@ export function Top({ title, sub, children }: { title: string; sub?: ReactNode; 
           <Flame size={18} strokeWidth={2} aria-hidden="true" /><b className="num">{streak}</b>
         </button>
         <button type="button" className="chip chip-gold" onClick={() => go('shop')} aria-label={`${fmt(t.gold)} gold. Open shop`}>
-          <Coins size={16} strokeWidth={2} aria-hidden="true" /><b className="num">{fmt(t.gold)}</b>
+          <Coins size={16} strokeWidth={2} aria-hidden="true" /><b className="num">{fmt(gold)}</b>
         </button>
         <span className="grow" />
         {children}

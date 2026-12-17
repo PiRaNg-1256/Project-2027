@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   act, adLeft, applyScale, claimDaily, completeQuest, endRun, fresh, give, levelOf, makeItem, openBox,
   protect, rollover, setProgress, startRun, startTrial, State, streaks, totals, useAd, clearPenalty, buy,
-  claimLogin, loginStep,
+  claimLogin, loginStep, adNext,
 } from './engine';
 
 const at = (day: number, hour = 10) => new Date(2026, 0, day, hour).getTime(); // Jan 2026, local time
@@ -214,6 +214,19 @@ describe('side quests, dungeons, economy', () => {
     expect(totals(s).gold).toBe(gold + 500);
     expect(s.inv.shields).toBe(2);
     expect(openBox(s, at(5), false, () => 0.01).some(l => l.kind === 'shield')).toBe(false); // already at cap
+  });
+});
+
+describe('ad countdowns', () => {
+  it('reports when a used slot reopens: next reset for daily slots, a week later for the appeal', () => {
+    const s = player();
+    expect(adNext(s, 'box', at(5))).toBe(0);
+    useAd(s, 'box', '2026-01-05');
+    useAd(s, 'appeal', '2026-01-05');
+    expect(adNext(s, 'box', at(5))).toBe(new Date(2026, 0, 6, 0).getTime());
+    expect(adNext(s, 'appeal', at(8))).toBe(new Date(2026, 0, 12, 0).getTime());
+    s.settings.resetHour = 4;
+    expect(adNext(s, 'box', at(5))).toBe(new Date(2026, 0, 6, 4).getTime());
   });
 });
 

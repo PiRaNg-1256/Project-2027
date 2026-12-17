@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { APP_NAME, native } from '../lib/config';
 import { DailyItem, INTENSITY, PATHS, PENALTIES } from '../lib/content';
 import { askNotifications, sound } from '../lib/device';
-import { makeItem, State, today, weekKey } from '../lib/engine';
+import { give, makeItem, State, today, weekKey } from '../lib/engine';
 import { go, replaceState, startServices, toast, update } from '../lib/store';
 import { WEEKDAYS } from '../lib/time';
 import { cx, Field, reduced, Seg, Toggle } from '../ui/kit';
@@ -55,6 +55,9 @@ export function Awaken() {
         seen: day, scaleCheck: day, report: weekKey(day),
       });
       s.player = { ...s.player, name: name.trim(), path, created: day };
+      // head start: a bar that is already 40% full is one people finish (endowed progress)
+      give(s, now, 'bonus:awaken', 40, 50, { label: 'Registration bonus' });
+      s.inv.boxes += 1;
     });
     startServices();
     go('today');
@@ -173,7 +176,7 @@ export function Awaken() {
 
         {step === 'done' && (
           <section className="aw-step">
-            <Typed lines={['Registration complete.', `Player ${name.trim()}. Level 1. E-rank. Job: none.`, 'Your first daily quest has arrived.']} onDone={() => setReady(true)} />
+            <Typed lines={['Registration complete.', `Player ${name.trim()}. Level 1. E-rank. Job: none.`, 'Registration bonus: 40 XP, 50 gold, 1 random box.', 'Your first daily quest has arrived.']} onDone={() => setReady(true)} />
             <button type="button" className="btn btn-primary" onClick={finish}>Begin</button>
           </section>
         )}

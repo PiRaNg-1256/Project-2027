@@ -1,14 +1,14 @@
-import { Check, Clapperboard, Lock, Share2 } from 'lucide-react';
+import { Check, Lock, Share2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { accentOf } from '../App';
 import { licensePng } from '../lib/card';
 import { CLASSES, ECHO_TIERS, RANK_LEVEL, STAT_COLOR, STAT_KEYS, STATS } from '../lib/content';
 import { shareFile } from '../lib/device';
-import { ACHIEVEMENTS, adLeft, echoTier, habitStreak, jobName, nextRank, State, streaks, titles, today, totals, trialReady } from '../lib/engine';
+import { ACHIEVEMENTS, echoTier, habitStreak, jobName, nextRank, State, streaks, titles, today, totals, trialReady } from '../lib/engine';
 import { heatmap, insights, statGain, summary, xpByDay } from '../lib/records';
-import { rewarded, toast, update, useGame } from '../lib/store';
+import { toast, update, useGame } from '../lib/store';
 import { diffDays, fmtDay } from '../lib/time';
-import { Bar, cx, Empty, fmt, Radar, RankDial, Sheet, Sigil, Win } from '../ui/kit';
+import { AdButton, Bar, cx, Empty, fmt, Radar, RankDial, Sheet, Sigil, Win } from '../ui/kit';
 import { Paywall } from './Shop';
 import { Top } from './Top';
 
@@ -203,11 +203,7 @@ export function Status() {
             <div className="win-body stack">
               <p className="t2 small">Patterns from your own logs: your strongest weekday, the effect of sleep on your clear rate, your weakest objective and a forecast for your next rank.</p>
               <div className="row wrap">
-                {adLeft(s, 'peek', day) > 0 && (
-                  <button type="button" className="btn btn-sm" onClick={() => rewarded('peek', (d, n) => { d.peekUntil = n + 24 * 3600e3; })}>
-                    <Clapperboard size={16} strokeWidth={1.5} />Open for 24 hours
-                  </button>
-                )}
+                <AdButton slot="peek" grant={(d, n) => { d.peekUntil = n + 24 * 3600e3; }}>Open for 24 hours</AdButton>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPay(true)}>Always open with Ascendant</button>
               </div>
             </div>

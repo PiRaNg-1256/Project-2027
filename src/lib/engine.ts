@@ -667,6 +667,14 @@ export function adLeft(s: State, slot: AdSlot, day: string) {
   const used = (s.ads[slot] || []).filter(d => diffDays(d, day) < cap.days).length;
   return Math.max(0, cap.n - used);
 }
+/** When a used-up ad slot opens again (ms), or 0 if one is available now. Real time, shown as a countdown. */
+export function adNext(s: State, slot: AdSlot, now: number) {
+  const day = today(s, now);
+  if (adLeft(s, slot, day) > 0) return 0;
+  const cap = AD_CAP[slot];
+  const oldest = (s.ads[slot] || []).filter(d => diffDays(d, day) < cap.days).sort()[0];
+  return dayBounds(parse(addDays(oldest, cap.days)).getTime(), s.settings.resetHour).start;
+}
 export function useAd(s: State, slot: AdSlot, day: string) {
   s.ads[slot] = [...(s.ads[slot] || []).filter(d => diffDays(d, day) < 14), day];
 }

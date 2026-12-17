@@ -5,6 +5,10 @@ import { CAN_BUY, ENTITLEMENT, native, platform, RC_KEY, REWARDED_ID, ADS_ARE_TE
 
 /* ---------- rewarded ads ---------- */
 
+// India's DPDP Act s.9(3) bars targeted ads aimed at under-18s from 13 May 2027, and the app never asks an age,
+// so every ad is non-personalised. Lower eCPM, no age gate, no children's data.
+const AD = { adId: REWARDED_ID, isTesting: ADS_ARE_TEST, npa: true };
+
 let adsReady: Promise<boolean> | null = null;
 let loaded = false;
 
@@ -31,7 +35,7 @@ export function initAds() {
 
 function preload() {
   if (loaded) return;
-  AdMob.prepareRewardVideoAd({ adId: REWARDED_ID, isTesting: ADS_ARE_TEST })
+  AdMob.prepareRewardVideoAd(AD)
     .then(() => { loaded = true; })
     .catch(() => { loaded = false; });
 }
@@ -50,7 +54,7 @@ export async function watchAd(): Promise<'rewarded' | 'skipped' | 'unavailable'>
   }
   if (!(await initAds())) return 'unavailable';
   try {
-    if (!loaded) await AdMob.prepareRewardVideoAd({ adId: REWARDED_ID, isTesting: ADS_ARE_TEST });
+    if (!loaded) await AdMob.prepareRewardVideoAd(AD);
     loaded = false;
     await AdMob.showRewardVideoAd();
     return 'rewarded';
@@ -86,7 +90,7 @@ export async function plans(): Promise<Plan[]> {
   if (!native) {
     return env.DEV ? [
       { id: 'monthly', label: 'Monthly', price: '$2.99', note: 'per month' },
-      { id: 'annual', label: 'Yearly', price: '$17.99', note: 'per year, 50% less than monthly' },
+      { id: 'annual', label: 'Yearly', price: '$17.99', note: 'per year, save 50%' },
       { id: 'lifetime', label: 'Lifetime', price: '$34.99', note: 'once' },
     ] : [];
   }
@@ -95,9 +99,12 @@ export async function plans(): Promise<Plan[]> {
     const o = (await Purchases.getOfferings()).current;
     if (!o) return [];
     const names: Record<string, [string, string]> = { ANNUAL: ['Yearly', 'per year'], MONTHLY: ['Monthly', 'per month'], LIFETIME: ['Lifetime', 'once'] };
+    const month = o.monthly?.product.price, year = o.annual?.product.price;
+    // real saving from the store's own prices, never a made-up "was" price
+    const save = month && year ? Math.round((1 - year / (month * 12)) * 100) : 0;
     return o.availablePackages.map(p => {
       const [label, note] = names[String(p.packageType)] || [p.product.title, ''];
-      return { id: p.identifier, label, note, price: p.product.priceString, pkg: p };
+      return { id: p.identifier, label, note: p.identifier === o.annual?.identifier && save > 0 ? `${note}, save ${save}%` : note, price: p.product.priceString, pkg: p };
     });
   } catch {
     return [];

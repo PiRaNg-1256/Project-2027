@@ -1,17 +1,19 @@
-import { Check, ChevronRight, Clapperboard, Coins, Gift, Minus, Pencil, Play, Plus, Shield, Square } from 'lucide-react';
+import { Check, ChevronRight, Coins, Gift, Minus, Pencil, Play, Plus, Shield, Square } from 'lucide-react';
 import { useState } from 'react';
 import { HIDDEN, QUEST_XP, RANK_LEVEL, STAT_COLOR, STATS, DailyItem } from '../lib/content';
 import {
-  activeRun, adLeft, applyScale, claimDaily, claimLogin, give, clearPenalty, completeHidden, completeQuest, dailyDone, DayLog,
+  activeRun, applyScale, claimDaily, claimLogin, give, clearPenalty, completeHidden, completeQuest, dailyDone, DayLog,
   isRestDay, LOGIN_REWARDS, loginStep, protect, questDue, rerollHidden, setProgress, startTrial, State, streaks, target, today, toggleTimer, totals, trialReady,
 } from '../lib/engine';
 import { buzz, sound } from '../lib/device';
-import { go, rewarded, toast, update, useGame } from '../lib/store';
+import { go, toast, update, useGame } from '../lib/store';
 import { clock, dayBounds, diffDays, fmtDay, short } from '../lib/time';
-import { Bar, cx, fmt, Hold, Seg, Sheet, useNow, Voice, Win } from '../ui/kit';
+import { AdButton, Bar, cx, fmt, Hold, Seg, Sheet, useNow, Voice, Win } from '../ui/kit';
 import { DailyEditor } from './DailyEditor';
 import { Top } from './Top';
 
+/** Double gold is offered for 15 minutes after a clear: a real deadline, while the win still feels fresh. */
+const GOLD_WINDOW = 15 * 60e3;
 const n2 = (v: number) => (Number.isInteger(v) ? fmt(v) : v.toFixed(1));
 
 function voiceLine(s: State, now: number) {
@@ -51,13 +53,14 @@ function NumberSheet({ item, value, onClose }: { item: DailyItem; value: number;
 
 function Objective({ item, log, locked, now }: { item: DailyItem; log?: DayLog; locked: boolean; now: number }) {
   const [edit, setEdit] = useState(false);
+  const [pop, setPop] = useState(0);
   const t = target(item, log);
   const v = log?.p[item.id] || 0;
   const done = v >= t;
   const running = log?.timers?.[item.id];
   const set = (value: number) => {
     update((s, n) => setProgress(s, n, item.id, value));
-    if (value >= t && v < t) { sound('tick'); buzz('success'); } else buzz('tap');
+    if (value >= t && v < t) { sound('tick'); buzz('success'); setPop(Date.now()); } else buzz('tap');
   };
   return (
     <div className={cx('obj', done && 'done')} style={{ '--c': STAT_COLOR[item.stat] } as React.CSSProperties}>
@@ -92,6 +95,7 @@ function Objective({ item, log, locked, now }: { item: DailyItem; log?: DayLog; 
         </div>
       )}
       {edit && <NumberSheet item={item} value={v} onClose={() => setEdit(false)} />}
+      {!!pop && <span key={pop} className="xp-pop" aria-hidden="true" onAnimationEnd={() => setPop(0)}>+20 XP</span>}
     </div>
   );
 }
@@ -108,6 +112,7 @@ function DailyQuest({ s, now }: { s: State; now: number }) {
   const t = totals(s);
   const urgent = !log?.cleared && !rest && s.daily.length > 0 && end - now < 3 * 3600e3;
   const cleared = s.daily.filter(i => (log?.p[i.id] || 0) >= target(i, log)).length;
+  const streak = streaks(s, day).current;
   return (
     <Win
       className="dq"
@@ -132,11 +137,7 @@ function DailyQuest({ s, now }: { s: State; now: number }) {
         {log?.cleared ? (
           <>
             <p className="t2 small grow">Cleared at {new Date(log.cleared).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-            {adLeft(s, 'gold', day) > 0 && (
-              <button type="button" className="btn btn-sm" onClick={() => rewarded('gold', (d, n) => { give(d, n, 'dgold:' + day, 0, 30, { label: 'Double gold', noWeaken: true }); })}>
-                {!s.premium.active && <Clapperboard size={16} strokeWidth={1.5} />}Double gold
-              </button>
-            )}
+            <AdButton slot="gold" until={log.cleared + GOLD_WINDOW} grant={(d, n) => { give(d, n, 'dgold:' + day, 0, 30, { label: 'Double gold', noWeaken: true }); }}>Double gold</AdButton>
           </>
         ) : (
           <>
@@ -149,7 +150,9 @@ function DailyQuest({ s, now }: { s: State; now: number }) {
         )}
       </footer>
       {!log?.cleared && !rest && s.daily.length > 0 && (
-        <p className="dq-warn">[ Warning ] Leave the daily quest unfinished and the System issues a penalty.</p>
+        <p className="dq-warn">{streak > 0
+          ? `[ Warning ] Your ${streak}-day streak ends in ${clock(end - now)} unless the daily quest is cleared.`
+          : '[ Warning ] Leave the daily quest unfinished and the System issues a penalty.'}</p>
       )}
       {editing && <DailyEditor onClose={() => setEditing(false)} />}
     </Win>
@@ -157,31 +160,36 @@ function DailyQuest({ s, now }: { s: State; now: number }) {
 }
 
 /** 7-day track: one claim per day, missing a day restarts it. Shown until today's step is claimed. */
-function LoginTrack({ s, day }: { s: State; day: string }) {
+function LoginTrack({ s, day, now }: { s: State; day: string; now: number }) {
   const { step, claimed } = loginStep(s, day);
-  if (claimed) return null;
+  const { end } = dayBounds(now, s.settings.resetHour);
   return (
-    <Win className="login" title="Daily login" meta={`Day ${step + 1} of 7`}>
+    <Win className={cx('login', claimed && 'login-done')} title="Daily login" meta={claimed ? <>Day {step === 6 ? 1 : step + 2} in <span className="num">{clock(end - now)}</span></> : `Day ${step + 1} of 7`}>
       <ol className="login-days">
         {LOGIN_REWARDS.map((r, i) => (
-          <li key={i} className={cx(i < step && 'got', i === step && 'now', i === 6 && 'last')}>
+          <li key={i} className={cx((i < step || (claimed && i === step)) && 'got', !claimed && i === step && 'now', i === 6 && 'last')}>
             <span className="login-d mono">{i + 1}</span>
             {r.boxes ? <Gift size={18} strokeWidth={2} aria-hidden="true" /> : <Coins size={18} strokeWidth={2} aria-hidden="true" />}
             <b className="num">{r.boxes ? `×${r.boxes}` : r.gold}</b>
           </li>
         ))}
       </ol>
-      <div className="win-body row wrap">
-        <p className="t3 small grow">Come back tomorrow for day {step === 6 ? 1 : step + 2}. Miss a day and the track starts over.</p>
-        <button type="button" className="btn btn-primary btn-claim" onClick={() => update((d, n) => claimLogin(d, n))}>Claim</button>
-      </div>
+      {claimed ? (
+        <p className="win-body t3 small">Claimed. Miss tomorrow and the track drops back to day 1.</p>
+      ) : (
+        <div className="win-body row wrap">
+          <p className="t3 small grow">Miss a day and the track starts over from day 1.</p>
+          <button type="button" className="btn btn-primary btn-claim" onClick={() => update((d, n) => claimLogin(d, n))}>Claim</button>
+        </div>
+      )}
     </Win>
   );
 }
 
 function Penalty({ s }: { s: State }) {
   const p = s.penalty!;
-  const day = today(s, Date.now());
+  const now = useNow(1000);
+  const { end } = dayBounds(now, s.settings.resetHour);
   return (
     <Win tone="danger" title="Penalty quest" meta={`Missed ${fmtDay(p.missed, { weekday: 'long' })}`}>
       <div className="win-body stack">
@@ -190,16 +198,12 @@ function Penalty({ s }: { s: State }) {
         <Hold className="btn-danger" onDone={() => update((d, n) => { clearPenalty(d, n); })} label="Hold to complete the penalty quest">Hold to complete</Hold>
         {p.appealable && (
           <div className="appeal">
-            <p className="t2 small grow">Or protect the missed day and keep your streak.</p>
+            <p className="t2 small grow">Or protect the missed day and keep your streak. This closes for good in <span className="num t1">{clock(end - now)}</span>.</p>
             <div className="row wrap">
               <button type="button" className="btn btn-sm" disabled={s.inv.shields < 1} onClick={() => update(d => { protect(d, 'shield'); })}>
                 <Shield size={16} strokeWidth={1.5} />Use shield <span className="mono t3">{s.inv.shields}</span>
               </button>
-              {adLeft(s, 'appeal', day) > 0 && (
-                <button type="button" className="btn btn-sm" onClick={() => rewarded('appeal', d => { protect(d, 'appeal'); })}>
-                  {!s.premium.active && <Clapperboard size={16} strokeWidth={1.5} />}System appeal
-                </button>
-              )}
+              <AdButton slot="appeal" grant={d => { protect(d, 'appeal'); }}>System appeal</AdButton>
             </div>
           </div>
         )}
@@ -212,7 +216,6 @@ function Hidden({ s }: { s: State }) {
   const h = s.hidden!;
   const q = HIDDEN.find(x => x.id === h.id);
   if (!q || h.state === 'declined') return null;
-  const day = today(s, Date.now());
   return (
     <Win title="Hidden quest" meta={h.state === 'done' ? 'Completed' : `+30 XP · ${STATS[q.stat].short}`}>
       <div className="win-body stack">
@@ -222,11 +225,7 @@ function Hidden({ s }: { s: State }) {
             <button type="button" className="btn btn-sm btn-primary" onClick={() => update(d => { d.hidden!.state = 'accepted'; })}>Accept</button>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => update(d => { d.hidden!.state = 'declined'; })}>Decline</button>
             <span className="grow" />
-            {adLeft(s, 'reroll', day) > 0 && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => rewarded('reroll', d => { rerollHidden(d); })}>
-                {!s.premium.active && <Clapperboard size={16} strokeWidth={1.5} />}Another
-              </button>
-            )}
+            <AdButton slot="reroll" grant={d => { rerollHidden(d); }}>Another</AdButton>
           </div>
         )}
         {h.state === 'accepted' && <Hold onDone={() => update((d, n) => completeHidden(d, n))} label="Hold to complete the hidden quest">Hold to complete</Hold>}
@@ -294,7 +293,7 @@ export function Today() {
       <Voice text={v.text} tone={v.danger ? 'danger' : undefined} />
       <div className="today">
         <div className="col">
-          <LoginTrack s={s} day={day} />
+          {!loginStep(s, day).claimed && <LoginTrack s={s} day={day} now={now} />}
           {s.penalty && <Penalty s={s} />}
           {s.scale && (
             <Win tone="accent" title={s.scale.dir > 0 ? 'The System raises the bar' : 'The System lowers the bar'}
@@ -330,6 +329,7 @@ export function Today() {
           {s.hidden?.day === day && <Hidden s={s} />}
           <SideQuests s={s} />
           <Condition s={s} />
+          {loginStep(s, day).claimed && <LoginTrack s={s} day={day} now={now} />}
         </div>
       </div>
     </div>

@@ -204,7 +204,7 @@ export function Notices() {
       <div className={cx('ov-win', danger && 'ov-danger')} key={list.length + n.kind} style={tint ? { '--c': tint } as React.CSSProperties : undefined}>
         <p className="ov-head mono">[ System ]{list.length > 1 && <span className="t3">{list.length - 1} more</span>}</p>
         <div className="ov-body"><Body n={n} /></div>
-        <button ref={ok} type="button" className="btn ov-ok" onClick={dismiss}>{list.length > 1 ? 'Next' : 'Confirm'}</button>
+        <button ref={ok} type="button" className="btn btn-primary ov-ok" onClick={dismiss}>{list.length > 1 ? 'Next' : 'Confirm'}</button>
       </div>
     </div>
   );

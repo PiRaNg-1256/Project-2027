@@ -23,9 +23,9 @@ export const STATS: Record<Stat, { name: string; short: string; desc: string }> 
 };
 export const STAT_KEYS = Object.keys(STATS) as Stat[];
 export const STAT_COLOR: Record<Stat, string> = {
-  str: '#ff6b4a', agi: '#34d399', vit: '#f472b6', int: '#4cc9ff', per: '#a78bfa', cha: '#fbbf24',
+  str: '#e5604a', agi: '#46b885', vit: '#e0789e', int: '#5c9ce6', per: '#9a84e3', cha: '#e6b450',
 };
-export const TIER_COLOR = { common: '#9aa4b8', rare: '#4cc9ff', epic: '#b26bff', legendary: '#ffb020' } as const;
+export const TIER_COLOR = { common: '#b9b0a2', rare: '#5c9ce6', epic: '#b088f0', legendary: '#f0b94a' } as const;
 
 export const RANKS: Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
 /** Level a player must reach before the System offers the trial for that rank. */
@@ -33,7 +33,7 @@ export const RANK_LEVEL: Record<Rank, number> = { E: 1, D: 10, C: 20, B: 35, A: 
 export const RANK_COLOR: Record<Rank, string> = {
   E: '#c3c8d4',
   D: '#5fc08c',
-  C: '#5aa6ff',
+  C: '#5c9ce6',
   B: '#a08cff',
   A: '#ff8a4c',
   S: '#f0c04a',
@@ -152,13 +152,13 @@ export const ECHO_TIERS = [
 ];
 
 export const THEMES: { id: string; name: string; accent: string | null; cost: number; premium?: boolean }[] = [
-  { id: 'rank', name: 'System blue', accent: '#4cc9ff', cost: 0 },
-  { id: 'ash', name: 'Frost', accent: '#9ef0ff', cost: 600 },
-  { id: 'jade', name: 'Jade', accent: '#3fc7a4', cost: 800 },
-  { id: 'ember', name: 'Ember', accent: '#ff7a45', cost: 800 },
-  { id: 'crimson', name: 'Crimson gate', accent: '#ff5d6c', cost: 0, premium: true },
-  { id: 'sovereign', name: 'Sovereign gold', accent: '#f0c04a', cost: 0, premium: true },
-  { id: 'abyss', name: 'Abyss', accent: '#8f8cff', cost: 0, premium: true },
+  { id: 'rank', name: 'Old gold', accent: '#e9b04a', cost: 0 },
+  { id: 'ash', name: 'Steel', accent: '#8fb3d9', cost: 600 },
+  { id: 'jade', name: 'Jade', accent: '#46b885', cost: 800 },
+  { id: 'ember', name: 'Ember', accent: '#e8743f', cost: 800 },
+  { id: 'crimson', name: 'Crimson gate', accent: '#e5535f', cost: 0, premium: true },
+  { id: 'sovereign', name: 'Sovereign ivory', accent: '#ece0c6', cost: 0, premium: true },
+  { id: 'abyss', name: 'Abyss', accent: '#9a84e3', cost: 0, premium: true },
 ];
 
 export const SHOP = {

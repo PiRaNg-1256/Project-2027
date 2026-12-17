@@ -1,11 +1,11 @@
-import { Check, Clapperboard, Lock, Plus, Shield, Trash2 } from 'lucide-react';
+import { Check, Lock, Plus, Shield, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CAN_BUY, PRIVACY_URL } from '../lib/config';
 import { SHOP, THEMES } from '../lib/content';
-import { adLeft, BOX_ODDS, buy, openBox, shieldCap, spend, today, totals, uid } from '../lib/engine';
+import { BOX_ODDS, buy, openBox, shieldCap, spend, totals, uid } from '../lib/engine';
 import { buyPlan, Plan, plans, restore } from '../lib/money';
-import { rewarded, setPremium, toast, update, useGame } from '../lib/store';
-import { BoxArt, cx, Empty, fmt, Sheet, Win } from '../ui/kit';
+import { setPremium, toast, update, useGame } from '../lib/store';
+import { AdButton, BoxArt, cx, Empty, fmt, Sheet, Win } from '../ui/kit';
 import { Top } from './Top';
 
 const PERKS = [
@@ -14,7 +14,7 @@ const PERKS = [
   'Two random boxes for each daily clear instead of one',
   'Insights and a full year of records',
   'Unlimited open gates (free players hold three)',
-  'Crimson gate, Sovereign gold and Abyss themes',
+  'Crimson gate, Sovereign ivory and Abyss themes',
 ];
 
 export function Paywall({ onClose, reason }: { onClose: () => void; reason?: string }) {
@@ -96,7 +96,6 @@ export function Shop() {
   const [adding, setAdding] = useState(false);
   const [opening, setOpening] = useState(false);
   const t = totals(s);
-  const day = today(s, Date.now());
   const cap = shieldCap(s);
   const open = () => {
     setOpening(true);
@@ -115,11 +114,7 @@ export function Shop() {
               <p className="t3 small">One for every daily clear. Odds: {BOX_ODDS.slice().reverse().map(o => <span key={o.tier} className={'odds odds-' + o.tier}>{o.tier} {Math.round(o.p * 100)}%</span>)}</p>
               <div className="row wrap">
                 <button type="button" className="btn btn-primary btn-sm" disabled={s.inv.boxes < 1 || opening} onClick={open}>Open a box</button>
-                {adLeft(s, 'box', day) > 0 && (
-                  <button type="button" className="btn btn-sm" onClick={() => rewarded('box', (d, n) => [{ kind: 'loot', loot: openBox(d, n, true) }])}>
-                    {!s.premium.active && <Clapperboard size={16} strokeWidth={1.5} />}Bonus box
-                  </button>
-                )}
+                <AdButton slot="box" grant={(d, n) => [{ kind: 'loot', loot: openBox(d, n, true) }]}>Bonus box</AdButton>
               </div>
             </div>
           </div>

@@ -1,9 +1,11 @@
-import { X } from 'lucide-react';
+import { Clapperboard, Clock, X } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Rank, Stat, STAT_COLOR, STAT_KEYS, STATS } from '../lib/content';
 import { buzz } from '../lib/device';
-import { getState, onBack } from '../lib/store';
+import { AdSlot, adNext, Notice, State } from '../lib/engine';
+import { getState, onBack, rewarded, useGame } from '../lib/store';
+import { clock } from '../lib/time';
 
 export const cx = (...c: unknown[]) => c.filter(x => typeof x === 'string' && x).join(' ');
 export const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -14,6 +16,47 @@ export function useNow(ms = 1000) {
   const [now, set] = useState(Date.now);
   useEffect(() => { const t = setInterval(() => set(Date.now()), ms); return () => clearInterval(t); }, [ms]);
   return now;
+}
+
+/** Counts a number up or down to its new value, so every gain is seen landing. */
+export function useTween(value: number, ms = 700) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    if (from.current === value || reduced()) { from.current = value; setShown(value); return; }
+    const a = from.current, t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setShown(Math.round(a + (value - a) * (1 - (1 - k) ** 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); from.current = value; };
+  }, [value, ms]);
+  return shown;
+}
+
+const wait = (ms: number) => (ms >= 864e5 ? `${Math.floor(ms / 864e5)}d ${Math.floor((ms % 864e5) / 36e5)}h` : clock(ms));
+
+/**
+ * A rewarded-ad offer. Every timer on it is real: `until` ends a time-limited offer,
+ * and once the slot's limit is used the button turns into a countdown to when it opens again.
+ */
+export function AdButton({ slot, grant, until, children, className }: {
+  slot: AdSlot; grant: (s: State, now: number) => Notice[] | void; until?: number; children: ReactNode; className?: string;
+}) {
+  const s = useGame();
+  const now = useNow(1000);
+  const next = adNext(s, slot, now);
+  if (until && (now >= until || next)) return null;
+  if (next) return <span className="ad-wait"><Clock size={14} strokeWidth={2} aria-hidden="true" />{children} in <span className="num">{wait(next - now)}</span></span>;
+  return (
+    <button type="button" className={cx('btn btn-sm', className)} onClick={() => void rewarded(slot, grant)}>
+      {!s.premium.active && <Clapperboard size={16} strokeWidth={1.5} />}{children}
+      {until && <span className="ad-left num">{clock(until - now)}</span>}
+    </button>
+  );
 }
 
 /* ---------- System window ---------- */
@@ -238,9 +281,9 @@ export function BoxArt({ size = 132, opening }: { size?: number; opening?: boole
   return (
     <svg className={cx('box-art', opening && 'opening')} width={size} height={size} viewBox="0 0 160 160" aria-hidden="true">
       <defs>
-        <linearGradient id="bx-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2b5bb8" /><stop offset="1" stopColor="#163a80" /></linearGradient>
-        <linearGradient id="bx-left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#17336f" /><stop offset="1" stopColor="#0b1c44" /></linearGradient>
-        <linearGradient id="bx-right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10285a" /><stop offset="1" stopColor="#071331" /></linearGradient>
+        <linearGradient id="bx-top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3d342a" /><stop offset="1" stopColor="#241e18" /></linearGradient>
+        <linearGradient id="bx-left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#272019" /><stop offset="1" stopColor="#15110d" /></linearGradient>
+        <linearGradient id="bx-right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b1612" /><stop offset="1" stopColor="#0c0a08" /></linearGradient>
         <radialGradient id="bx-shadow"><stop offset="0" stopColor="#000" stopOpacity=".55" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
       </defs>
       <ellipse cx="80" cy="136" rx="58" ry="10" fill="url(#bx-shadow)" />

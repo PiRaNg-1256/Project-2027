@@ -4,7 +4,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
 import { native } from './config';
-import { activeRun, dailyDone, isRestDay, State } from './engine';
+import { activeRun, dailyDone, isRestDay, State, streaks } from './engine';
 import { addDays, dayKey, parse } from './time';
 
 /* ---------- storage: two slots written alternately, the newest valid one wins ---------- */
@@ -120,6 +120,7 @@ export async function planNotifications(s: State, now = Date.now()) {
 
     const today = dayKey(now, s.settings.resetHour);
     const n = s.daily.length;
+    const streak = streaks(s, today).current;
     const list = [];
     for (let i = 0; i < 7; i++) {
       const day = addDays(today, i);
@@ -127,14 +128,16 @@ export async function planNotifications(s: State, now = Date.now()) {
       if (s.settings.remindAt) {
         const when = at(day, s.settings.remindAt, s.settings.resetHour);
         if (when.getTime() > now) list.push({
-          id: MORNING + i, title: 'Daily quest has arrived', body: `[ ${n} objective${n === 1 ? '' : 's'}. Clear them before reset. ]`,
+          id: MORNING + i, title: 'Daily quest has arrived', body: `[ ${n} objective${n === 1 ? '' : 's'}. Your login reward is waiting. ]`,
           schedule: { at: when, allowWhileIdle: true }, channelId: 'system',
         });
       }
       if (s.settings.warnAt && !(i === 0 && dailyDone(s, day) && s.days[day]?.cleared)) {
         const when = at(day, s.settings.warnAt, s.settings.resetHour);
         if (when.getTime() > now) list.push({
-          id: WARNING + i, title: 'Daily quest incomplete', body: '[ Failing to clear it before reset issues a penalty. ]',
+          id: WARNING + i,
+          title: i === 0 && streak > 0 ? `Your ${streak}-day streak ends at reset` : 'Daily quest incomplete',
+          body: streak > 0 ? '[ Clear the daily quest or lose the streak and take a penalty. ]' : '[ Failing to clear it before reset issues a penalty. ]',
           schedule: { at: when, allowWhileIdle: true }, channelId: 'system',
         });
       }
