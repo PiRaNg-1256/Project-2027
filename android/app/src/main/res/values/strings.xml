@@ -5,5 +5,5 @@
     <string name="package_name">io.github.pirang1256.project2027</string>
     <string name="custom_url_scheme">io.github.pirang1256.project2027</string>
     <!-- Replace with your AdMob Android app id (ca-app-pub-XXXX~YYYY) before release -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <string name="admob_app_id">ca-app-pub-6753547259209168~8994248522</string>
 </resources>

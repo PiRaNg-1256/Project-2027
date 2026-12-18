@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "sync": "npm run build && cap sync",
+    "release": "tsc --noEmit && vite build --mode release && cap sync",
     "android": "npm run sync && cap open android",
     "ios": "npm run sync && cap open ios",
     "assets": "capacitor-assets generate --iconBackgroundColor '#0c0b0d' --splashBackgroundColor '#0c0b0d' --iconBackgroundColorDark '#0c0b0d' --splashBackgroundColorDark '#0c0b0d'"

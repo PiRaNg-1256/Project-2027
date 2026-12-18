@@ -26,6 +26,8 @@ In a desktop browser the ads are simulated and premium plans show mock prices, s
 
 ## Build for Android
 
+For testing on your phone (always Google's test ads, so tapping them is safe):
+
 ```bash
 npm run sync
 ```
@@ -34,7 +36,13 @@ npm run sync
 npx cap open android
 ```
 
-In Android Studio: **Build > Generate Signed App Bundle** (AAB) for Play. Keep the keystore and its passwords safe: losing them means you can never update the app (Play App Signing reduces this risk; turn it on).
+For a store upload only, build with your real ad ids, then in Android Studio: **Build > Generate Signed App Bundle** (AAB) for Play. Run `npm run sync` again afterwards, before you test on your phone again: never tap a real ad in your own app, or AdMob can close your account.
+
+```bash
+npm run release
+```
+
+ Keep the keystore and its passwords safe: losing them means you can never update the app (Play App Signing reduces this risk; turn it on).
 
 ## Build for iOS
 
@@ -55,12 +63,11 @@ In Xcode: set your team under Signing & Capabilities, then **Product > Archive**
 1. **App id: `io.github.pirang1256.project2027`.** It is the app's permanent, unique identifier in both stores (users never see it). It is a website address you control written backwards: your GitHub Pages address `pirang-1256.github.io` becomes `io.github.pirang1256`. It can never change after the first upload, so if you would rather use another domain, change it now in `capacitor.config.ts`, `android/app/build.gradle` and the Xcode bundle identifier.
 2. **Name.** The app is called Project 2027. Play's intellectual-property policy lets rights holders take down apps that use their title or characters in the name, icon, listing or screenshots; the app itself uses only generic genre terms (System, hunter ranks, gates, dungeons, daily quest, penalty).
 3. **AdMob** (admob.google.com):
-   - Add the Android and iOS apps, then one **Rewarded** ad unit for each.
-   - Put the app ids in `android/app/src/main/res/values/strings.xml` (`admob_app_id`) and `ios/App/App/Info.plist` (`GADApplicationIdentifier`). Both currently hold Google's public test ids.
-   - Copy `.env.example` to `.env.production` and fill in the two ad unit ids. While they are empty the app shows Google's test ads, which is what you want during development.
-   - In **Privacy & messaging**, publish a GDPR consent message and an IDFA explainer. Google requires the consent message for users in Europe wherever the developer lives. The app already asks for consent on launch, but shows nothing until these messages exist.
+   - **Android: done.** App id `ca-app-pub-6753547259209168~8994248522` is in `android/app/src/main/res/values/strings.xml`; the rewarded ad unit is in `.env.release`, which only `npm run release` reads. Publisher id: `pub-6753547259209168`.
+   - **iOS: later.** Add the iOS app and a Rewarded ad unit, then put the app id in `ios/App/App/Info.plist` (`GADApplicationIdentifier`, still Google's test id) and the ad unit in `.env.release`.
+   - In **Privacy & messaging**, publish a GDPR consent message (each app in it needs the privacy policy URL `https://pirang-1256.github.io/Project-2027/privacy.html`; an app not yet on a store starts with a blank one, which blocks publishing) and an IDFA explainer. Google requires the consent message for users in Europe wherever the developer lives. The app already asks for consent on launch, but shows nothing until these messages exist.
    - Add the full SKAdNetwork list from Google's iOS quick-start guide to `Info.plist` (only Google's own id is there now).
-   - `app-ads.txt` lives in the website repository `PiRaNg-1256/PiRaNg-1256.github.io`, served at `https://pirang-1256.github.io/app-ads.txt`. Set **Website** in both store listings to `https://pirang-1256.github.io`, because AdMob looks for the file at the root of that address. The line to put in it is shown in AdMob under **Apps › app-ads.txt** and uses your publisher ID (`pub-…`).
+   - `app-ads.txt` lives in the website repository `PiRaNg-1256/PiRaNg-1256.github.io`, served at `https://pirang-1256.github.io/app-ads.txt`. Set **Website** in both store listings to `https://pirang-1256.github.io`, because AdMob looks for the file at the root of that address. It holds `google.com, pub-6753547259209168, DIRECT, f08c47fec0942fa0`.
 4. **RevenueCat** (premium purchases):
    - Create a project, connect Google Play (service account) and App Store Connect (in-app purchase key).
    - In the stores create a monthly and a yearly subscription and a one-time lifetime product. The web mock uses $2.99, $17.99 and $34.99.

@@ -20,7 +20,7 @@
             </intent-filter>
         </activity>
 
-        <!-- AdMob app id lives in strings.xml; the current value is Google's public test id -->
+        <!-- AdMob app id lives in strings.xml. Ads stay test ads unless built with `npm run release` -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="@string/admob_app_id" />
