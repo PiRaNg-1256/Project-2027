@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { native } from './config';
 import { buzz, loadSave, planNotifications, prefs, sound, writeSave } from './device';
 import { act, activeRun, AdSlot, adLeft, fresh, grantPack, monthly, Notice, offers, rollover, State, today, useAd } from './engine';
-import { buyPack, initAds, initPurchases, setAdAge, Tx, watchAd } from './money';
+import { adMode, AdChoice } from './consent';
+import { buyPack, configureAds, initAds, initPurchases, Tx, watchAd } from './money';
 import { dayBounds } from './time';
 
 type Fn = () => void;
@@ -172,9 +173,21 @@ export async function purchasePack(id: string) {
   update((d, now) => mine.flatMap(t => grantPack(d, now, t.product, t.tx, o.key)));
 }
 
-export function startServices() {
-  setAdAge(game.get().player.age);
+/** Tells the ad layer this player's age and allowed ads, then starts it if any are allowed. */
+export function syncAds() {
+  const { player, settings } = game.get();
+  configureAds(player.age, adMode(player.age, settings.ads));
   void initAds();
+}
+export function chooseAds(c: AdChoice) {
+  // the dated choice is the consent record (DPDP s.6(10)), kept in the save on this phone like everything else
+  update((d, now) => { d.settings.ads = c; d.settings.adsAt = new Date(now).toISOString(); });
+  syncAds();
+  toast(c === 'off' ? '[ Ads are off. ]' : '[ Ad choice saved. ]');
+}
+
+export function startServices() {
+  syncAds();
   void initPurchases(setPremium, grantTx);
 }
 

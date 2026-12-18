@@ -42,6 +42,8 @@ export interface Settings {
   autoScale: boolean; penalty: string; theme: string;
   /** Daily prayer reminders, HH:MM. */
   prayers: string[];
+  /** Ad choice made on the consent screen shown in India ('' = not asked yet), and when it was made. */
+  ads: '' | 'personal' | 'basic' | 'off'; adsAt: string;
 }
 export interface State {
   v: 1;
@@ -121,7 +123,7 @@ export function fresh(now: number): State {
     body: null,
     settings: {
       resetHour: 0, restDays: [], remindAt: '08:00', warnAt: '21:00', sound: true, haptics: true,
-      motion: 'system', holdToClear: true, autoScale: true, penalty: 'Run 2 km', theme: 'rank', prayers: [],
+      motion: 'system', holdToClear: true, autoScale: true, penalty: 'Run 2 km', theme: 'rank', prayers: [], ads: '', adsAt: '',
     },
     questTitle: 'Daily quest', daily: [], days: {}, quests: [], gates: [], runs: [],
     rewards: [

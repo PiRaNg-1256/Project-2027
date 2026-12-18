@@ -2,27 +2,29 @@
 import { AdMob, AdmobConsentStatus, MaxAdContentRating } from '@capacitor-community/admob';
 import { PRODUCT_CATEGORY, Purchases, PurchasesPackage, PurchasesStoreProduct } from '@revenuecat/purchases-capacitor';
 import { CAN_BUY, ENTITLEMENT, native, platform, RC_KEY, REWARDED_ID, ADS_ARE_TEST } from './config';
+import type { AdChoice } from './consent';
 
 /* ---------- rewarded ads ---------- */
 
-// Personalised ads only for players who said they are 18 or older (India's DPDP Act s.9(3) bars targeted ads
-// at under-18s). Unknown age counts as under 18; under 13 is also tagged child-directed for Google Play.
+// The store sets what this player may get (consent.ts decides). 'off' means the SDK is never started, so no data
+// leaves the phone. Unknown age counts as under 18; under 13 is also tagged child-directed for Google Play.
 let age = 0;
-export const setAdAge = (a: number) => { age = a; };
+let mode: AdChoice = 'basic';
+export const configureAds = (a: number, m: AdChoice) => { age = a; mode = m; };
 const adult = () => age >= 18;
-const AD = () => ({ adId: REWARDED_ID, isTesting: ADS_ARE_TEST, npa: !adult() });
+const AD = () => ({ adId: REWARDED_ID, isTesting: ADS_ARE_TEST, npa: mode !== 'personal' });
 
 let adsReady: Promise<boolean> | null = null;
 let loaded = false;
 
 /** Consent first (UMP covers GDPR and US states), then ATT on iOS, then the SDK. */
 export function initAds() {
-  if (!native) return Promise.resolve(false);
+  if (!native || mode === 'off') return Promise.resolve(false); // not cached, so a later opt-in still starts it
   adsReady ??= (async () => {
     try {
       const info = await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: !adult() });
       if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) await AdMob.showConsentForm();
-      if (platform === 'ios' && adult()) { // under 18 is never asked to be tracked
+      if (platform === 'ios' && mode === 'personal') { // only adults who may get personalised ads are asked to be tracked
         const t = await AdMob.trackingAuthorizationStatus();
         if (t.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
       }
@@ -54,6 +56,7 @@ export async function privacyOptions() {
 
 /** Resolves true only when the player watched long enough to earn the reward. */
 export async function watchAd(): Promise<'rewarded' | 'skipped' | 'unavailable'> {
+  if (mode === 'off') return 'unavailable';
   if (!native) {
     // Browser preview: simulate a short ad so the flow can be tested.
     await new Promise(r => setTimeout(r, 900));

@@ -4,10 +4,11 @@ import { APP_NAME, CAN_BUY, native, platform } from '../lib/config';
 import { PENALTIES } from '../lib/content';
 import { askNotifications, shareFile } from '../lib/device';
 import { applyBody, Body, fresh, nutrition, Settings as S, State, today } from '../lib/engine';
-import { privacyOptions, restore, setAdAge } from '../lib/money';
-import { go, replaceState, setPremium, toast, update, useGame } from '../lib/store';
+import { restore } from '../lib/money';
+import { go, replaceState, setPremium, syncAds, toast, update, useGame } from '../lib/store';
 import { WEEKDAYS } from '../lib/time';
 import { cx, Field, fmt, Hold, Seg, Sheet, Toggle, Win } from '../ui/kit';
+import { AdChoices } from './AdConsent';
 import { DailyEditor } from './DailyEditor';
 import { PrivacyLink } from './Privacy';
 import { Paywall } from './Shop';
@@ -100,8 +101,8 @@ export function Settings() {
               <input type="number" inputMode="numeric" min={5} max={120} defaultValue={s.player.age || ''} onBlur={e => {
                 const a = clamp(e.target.value, 5, 120);
                 if (!e.target.value || a === s.player.age) return;
-                setAdAge(a);
                 update(d => { d.player.age = a; applyBody(d); });
+                syncAds();
               }} />
             </Field>
             <button type="button" className="btn" onClick={() => setEditing(true)}>Edit daily quest</button>
@@ -188,7 +189,7 @@ export function Settings() {
             {s.premium.active && native && (
               <a className="btn btn-sm" href={platform === 'ios' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions'} target="_blank" rel="noreferrer">Manage subscription</a>
             )}
-            {native && <button type="button" className="btn btn-sm" onClick={() => privacyOptions()}>Ad privacy choices</button>}
+            <AdChoices />
             <PrivacyLink />
             <button type="button" className="link small" onClick={() => go('today')}>Back to today</button>
           </div>

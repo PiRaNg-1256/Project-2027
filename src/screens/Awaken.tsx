@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { APP_NAME, native } from '../lib/config';
 import { DailyItem, Goal, INTENSITY, Lib, MIX_MAX, mixTracks, PENALTIES, TRACKS } from '../lib/content';
+import { inIndia } from '../lib/consent';
 import { askNotifications, sound } from '../lib/device';
-import { applyBody, Body, give, issueSide, nutrition, State, today, uid, weekKey } from '../lib/engine';
+import { applyBody, Body, give, issueSide, nutrition, Settings, State, today, uid, weekKey } from '../lib/engine';
 import { go, replaceState, startServices, toast, update } from '../lib/store';
 import { WEEKDAYS } from '../lib/time';
 import { cx, Field, reduced, Seg, Toggle } from '../ui/kit';
+import { AdConsent } from './AdConsent';
 import { ItemsEditor } from './DailyEditor';
 import { PrivacyLink } from './Privacy';
 import { BODY0, BodyForm, PrayerTimes } from './Settings';
 
 const LINES = ['Signal received.', 'You have met the conditions to become a Player.', 'Accept?'];
-type Step = 'boot' | 'name' | 'age' | 'path' | 'body' | 'prayer' | 'items' | 'rules' | 'notify' | 'done';
-const ORDER: Step[] = ['boot', 'name', 'age', 'path', 'body', 'prayer', 'items', 'rules', 'notify', 'done'];
+type Step = 'boot' | 'name' | 'age' | 'ads' | 'path' | 'body' | 'prayer' | 'items' | 'rules' | 'notify' | 'done';
+const ORDER: Step[] = ['boot', 'name', 'age', 'ads', 'path', 'body', 'prayer', 'items', 'rules', 'notify', 'done'];
 
 function Typed({ lines, onDone }: { lines: string[]; onDone?: () => void }) {
   const [n, setN] = useState(reduced() ? lines.length : 0);
@@ -31,6 +33,7 @@ export function Awaken() {
   const [name, setName] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [age, setAge] = useState('');
+  const [ads, setAds] = useState<Settings['ads']>('');
   const [body, setBody] = useState<Body>(BODY0);
   const [prayers, setPrayers] = useState(['06:00', '19:00']);
   const [intensity, setIntensity] = useState('standard');
@@ -41,8 +44,9 @@ export function Awaken() {
   const [remind, setRemind] = useState(true);
   const [remindAt, setRemindAt] = useState('08:00');
   const file = useRef<HTMLInputElement>(null);
-  // body and prayer steps only appear when the chosen objectives need them
-  const skip = (st: Step) => (st === 'body' && !items.some(i => i.nut)) || (st === 'prayer' && !items.some(i => i.name === 'Prayer'));
+  // body and prayer steps only appear when the chosen objectives need them; the ad notice only for adults in India
+  const skip = (st: Step) => (st === 'body' && !items.some(i => i.nut)) || (st === 'prayer' && !items.some(i => i.name === 'Prayer'))
+    || (st === 'ads' && !(inIndia() && Number(age) >= 18));
   const move = (dir: 1 | -1) => {
     let i = ORDER.indexOf(step) + dir;
     while (skip(ORDER[i])) i += dir;
@@ -68,6 +72,7 @@ export function Awaken() {
   const finish = () => {
     update((s, now) => {
       s.settings = { ...s.settings, resetHour, restDays: rest, penalty, remindAt: remind ? remindAt : '', warnAt: remind ? '21:00' : '' };
+      if (ads) Object.assign(s.settings, { ads, adsAt: new Date(now).toISOString() });
       const day = today(s, now);
       const prayer = items.some(i => i.name === 'Prayer');
       Object.assign(s, {
@@ -133,6 +138,15 @@ export function Awaken() {
             <p className="t3 small">Sets safe nutrition targets and which ads you can be shown. It stays on this device. <PrivacyLink className="link" /></p>
             <div className="row aw-actions"><button type="button" className="btn btn-ghost" onClick={back}>Back</button><span className="grow" /><button type="submit" className="btn btn-primary" disabled={!(years >= 5 && years <= 120)}>Continue</button></div>
           </form>
+        )}
+
+        {step === 'ads' && (
+          <section className="aw-step">
+            <p className="voice">[ The System can grant extra rewards for watching an ad. ]</p>
+            <h1>Ads and your data</h1>
+            <AdConsent value={ads} onPick={c => { setAds(c); next(); }} />
+            <div className="row aw-actions"><button type="button" className="btn btn-ghost" onClick={back}>Back</button></div>
+          </section>
         )}
 
         {step === 'path' && (

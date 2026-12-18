@@ -3,6 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Rank, Stat, STAT_COLOR, STAT_KEYS, STATS } from '../lib/content';
 import { buzz } from '../lib/device';
+import { adsOff } from '../lib/consent';
 import { AdSlot, adNext, Notice, State } from '../lib/engine';
 import { getState, onBack, rewarded, useGame } from '../lib/store';
 import { clock } from '../lib/time';
@@ -49,7 +50,7 @@ export function AdButton({ slot, grant, until, children, className }: {
   const s = useGame();
   const now = useNow(1000);
   const next = adNext(s, slot, now);
-  if (until && (now >= until || next)) return null;
+  if (adsOff(s) || (until && (now >= until || next))) return null;
   if (next) return <span className="ad-wait"><Clock size={14} strokeWidth={2} aria-hidden="true" />{children} in <span className="num">{wait(next - now)}</span></span>;
   return (
     <button type="button" className={cx('btn btn-sm', className)} onClick={() => void rewarded(slot, grant)}>

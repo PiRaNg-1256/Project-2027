@@ -1,5 +1,6 @@
 import { Clapperboard } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { adsOff } from '../lib/consent';
 import { ARCS, arcReward, CLASSES, ECHO_TIERS, PACKS, packWorth, STATS, TIER_COLOR } from '../lib/content';
 import { ACHIEVEMENTS, adLeft, applyBoost, Boost, boosted, boostMult, Loot, missions, Notice, today } from '../lib/engine';
 import { dismiss, go, onBack, rewarded, useGame, useNotices } from '../lib/store';
@@ -288,7 +289,7 @@ export function Notices() {
   const burst = ['levelup', 'rankup', 'clear', 'job', 'echo', 'arc', 'pack'].includes(n.kind) || (n.kind === 'mission' && !!n.title) || tier === 'epic' || tier === 'legendary';
   const tint = tier ? TIER_COLOR[tier] : ['levelup', 'login', 'mission', 'arc', 'pack', 'offer'].includes(n.kind) ? 'var(--gold)' : undefined;
   const b = n.boost;
-  const offerBoost = !!b && (b.gold > 0 || b.boxes > 0) && !boosted(s, b.key) && adLeft(s, 'boost', today(s, Date.now())) > 0;
+  const offerBoost = !!b && (b.gold > 0 || b.boxes > 0) && !boosted(s, b.key) && adLeft(s, 'boost', today(s, Date.now())) > 0 && !adsOff(s);
   return (
     <div className={cx('ov', burst && 'ov-burst')} role="alertdialog" aria-modal="true" aria-label="System notice">
       <div className={cx('ov-win', danger && 'ov-danger')} key={list.length + n.kind} style={tint ? { '--c': tint } as React.CSSProperties : undefined}>
