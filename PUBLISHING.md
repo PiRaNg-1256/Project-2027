@@ -60,7 +60,7 @@ In Xcode: set your team under Signing & Capabilities, then **Product > Archive**
    - Copy `.env.example` to `.env.production` and fill in the two ad unit ids. While they are empty the app shows Google's test ads, which is what you want during development.
    - In **Privacy & messaging**, publish a GDPR consent message and an IDFA explainer. Google requires the consent message for users in Europe wherever the developer lives. The app already asks for consent on launch, but shows nothing until these messages exist.
    - Add the full SKAdNetwork list from Google's iOS quick-start guide to `Info.plist` (only Google's own id is there now).
-   - Publish an `app-ads.txt` on the developer website you list in the store listing.
+   - `app-ads.txt` lives in the website repository `PiRaNg-1256/PiRaNg-1256.github.io`, served at `https://pirang-1256.github.io/app-ads.txt`. Set **Website** in both store listings to `https://pirang-1256.github.io`, because AdMob looks for the file at the root of that address. The line to put in it is shown in AdMob under **Apps › app-ads.txt** and uses your publisher ID (`pub-…`).
 4. **RevenueCat** (premium purchases):
    - Create a project, connect Google Play (service account) and App Store Connect (in-app purchase key).
    - In the stores create a monthly and a yearly subscription and a one-time lifetime product. The web mock uses $2.99, $17.99 and $34.99.
