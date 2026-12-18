@@ -1,5 +1,5 @@
 {
-  "background_color": "#0b0d14",
+  "background_color": "#0c0b0d",
   "icons": [
     {
       "src": "icons/icon-48.webp",
@@ -48,5 +48,5 @@
   "short_name": "Project 2027",
   "start_url": "./",
   "display": "standalone",
-  "theme_color": "#0b0d14"
+  "theme_color": "#0c0b0d"
 }

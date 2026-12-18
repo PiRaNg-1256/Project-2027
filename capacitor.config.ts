@@ -5,10 +5,10 @@ const config: CapacitorConfig = {
   appId: 'io.github.pirang1256.project2027',
   appName: 'Project 2027',
   webDir: 'dist',
-  backgroundColor: '#0b0d14',
+  backgroundColor: '#0c0b0d',
   plugins: {
     SystemBars: { style: 'DARK', insetsHandling: 'css', initialViewportFitValueHint: 'cover' },
-    SplashScreen: { launchShowDuration: 600, backgroundColor: '#0b0d14', showSpinner: false },
+    SplashScreen: { launchShowDuration: 600, backgroundColor: '#0c0b0d', showSpinner: false },
     LocalNotifications: { smallIcon: 'ic_stat_awaken', iconColor: '#7fb4ff' },
   },
 };
