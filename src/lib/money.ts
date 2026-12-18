@@ -22,7 +22,7 @@ export function initAds() {
     try {
       const info = await AdMob.requestConsentInfo({ tagForUnderAgeOfConsent: !adult() });
       if (info.isConsentFormAvailable && info.status === AdmobConsentStatus.REQUIRED) await AdMob.showConsentForm();
-      if (platform === 'ios') {
+      if (platform === 'ios' && adult()) { // under 18 is never asked to be tracked
         const t = await AdMob.trackingAuthorizationStatus();
         if (t.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
       }
