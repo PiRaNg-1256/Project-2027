@@ -16,4 +16,3 @@ export const ENTITLEMENT = 'premium';
 // Play Billing works on any Android phone that has the Play Store, whichever store installed the app
 export const CAN_BUY = native ? !!RC_KEY : env.DEV;
 
-export const PRIVACY_URL = 'https://pirang-1256.github.io/Project-2027/privacy.html';

@@ -657,6 +657,21 @@ button.obj-num:hover:not(:disabled) b { text-decoration: underline; text-decorat
 .path-n { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 8px; border-radius: 9px; background: var(--accent); color: var(--a-ink); font: 700 11px/1 var(--mono); vertical-align: 1px; }
 .body-preview { padding: 10px 12px; border-radius: 10px; background: var(--bg0); border: 1px solid var(--line); color: var(--gold-hi); }
 
+/* ---------- privacy policy, rendered from docs/privacy.html ---------- */
+.policy { display: grid; gap: 12px; color: var(--t2); font-size: 14px; line-height: 1.6; }
+.policy .toc { display: none; }
+.policy h2 { margin-top: 12px; font: 600 16px/1.35 var(--display); letter-spacing: 0.02em; color: var(--gold-hi); }
+.policy .meta { font: 500 12px/16px var(--mono); color: var(--t3); }
+.policy .lead, .policy strong, .policy dfn, .policy th, .policy .n { color: var(--t1); }
+.policy strong, .policy dfn, .policy th { font-weight: 600; font-style: normal; }
+.policy ul { list-style: disc; padding-left: 20px; margin-top: 4px; }
+.policy li { margin: 4px 0; }
+.policy ol > li { margin: 8px 0; }
+.policy .n { font-variant-numeric: tabular-nums; margin-right: 6px; }
+.policy a { color: var(--gold); }
+.policy table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.policy th, .policy td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-top: 1px solid var(--line); }
+
 /* ---------- motion ---------- */
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }

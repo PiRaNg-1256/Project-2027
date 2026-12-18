@@ -7,6 +7,7 @@ import { go, replaceState, startServices, toast, update } from '../lib/store';
 import { WEEKDAYS } from '../lib/time';
 import { cx, Field, reduced, Seg, Toggle } from '../ui/kit';
 import { ItemsEditor } from './DailyEditor';
+import { PrivacyLink } from './Privacy';
 import { BODY0, BodyForm, PrayerTimes } from './Settings';
 
 const LINES = ['Signal received.', 'You have met the conditions to become a Player.', 'Accept?'];
@@ -129,7 +130,7 @@ export function Awaken() {
             <p className="voice">[ Calibrating the System to the Player. ]</p>
             <h1>How old are you</h1>
             <input autoFocus className="aw-input" inputMode="numeric" value={age} maxLength={3} placeholder="Age" aria-label="Your age" onChange={e => setAge(e.target.value.replace(/\D/g, ''))} />
-            <p className="t3 small">Sets safe nutrition targets and which ads you can be shown. It stays on this device.</p>
+            <p className="t3 small">Sets safe nutrition targets and which ads you can be shown. It stays on this device. <PrivacyLink className="link" /></p>
             <div className="row aw-actions"><button type="button" className="btn btn-ghost" onClick={back}>Back</button><span className="grow" /><button type="submit" className="btn btn-primary" disabled={!(years >= 5 && years <= 120)}>Continue</button></div>
           </form>
         )}

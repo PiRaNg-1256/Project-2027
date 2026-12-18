@@ -1,6 +1,6 @@
 import { Download, Plus, Upload, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { APP_NAME, CAN_BUY, native, platform, PRIVACY_URL } from '../lib/config';
+import { APP_NAME, CAN_BUY, native, platform } from '../lib/config';
 import { PENALTIES } from '../lib/content';
 import { askNotifications, shareFile } from '../lib/device';
 import { applyBody, Body, fresh, nutrition, Settings as S, State, today } from '../lib/engine';
@@ -9,6 +9,7 @@ import { go, replaceState, setPremium, toast, update, useGame } from '../lib/sto
 import { WEEKDAYS } from '../lib/time';
 import { cx, Field, fmt, Hold, Seg, Sheet, Toggle, Win } from '../ui/kit';
 import { DailyEditor } from './DailyEditor';
+import { PrivacyLink } from './Privacy';
 import { Paywall } from './Shop';
 import { Top } from './Top';
 
@@ -188,7 +189,7 @@ export function Settings() {
               <a className="btn btn-sm" href={platform === 'ios' ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions'} target="_blank" rel="noreferrer">Manage subscription</a>
             )}
             {native && <button type="button" className="btn btn-sm" onClick={() => privacyOptions()}>Ad privacy choices</button>}
-            <a className="link small" href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a>
+            <PrivacyLink />
             <button type="button" className="link small" onClick={() => go('today')}>Back to today</button>
           </div>
         </Win>

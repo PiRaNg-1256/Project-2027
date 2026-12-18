@@ -1,6 +1,7 @@
 import { Check, Clock, Lock, Plus, Shield, Snowflake, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { CAN_BUY, PRIVACY_URL } from '../lib/config';
+import { CAN_BUY, platform } from '../lib/config';
+import { PrivacyLink } from './Privacy';
 import { FREEZE_DAYS, PACKS, packWorth, SHOP, THEMES } from '../lib/content';
 import { BOX_ODDS, boxNotice, buy, offers, shieldCap, spend, today, totals, uid, useFreeze } from '../lib/engine';
 import { buyPlan, packPrices, Plan, plans, restore } from '../lib/money';
@@ -102,7 +103,8 @@ export function Paywall({ onClose, reason }: { onClose: () => void; reason?: str
             toast(ok ? '[ Purchase restored. ]' : '[ No active purchase found for this store account. ]');
           }}>Restore purchases</button>
         )}
-        <p className="t3 small">Subscriptions renew automatically until cancelled in your app store account settings. Your quest data never leaves this device. <a href={PRIVACY_URL} target="_blank" rel="noreferrer">Privacy policy</a></p>
+        <p className="t3 small">Subscriptions renew automatically until cancelled in your app store account settings. Your quest data never leaves this device. <PrivacyLink className="link" />
+          {platform === 'ios' && <> · <a href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/" target="_blank" rel="noreferrer">Terms of use</a></>}</p>
       </div>
     </Sheet>
   );
