@@ -36,6 +36,8 @@ npm run sync
 npx cap open android
 ```
 
+On the phone: Settings › About phone, tap **Build number** (on Vivo, **Software version**) seven times, then turn on **USB debugging** in Developer options (Xiaomi, Vivo and Oppo also need **Install via USB**). Plug it in, allow the prompt, pick the phone in Android Studio's device list and press **Run**.
+
 For a store upload only, build with your real ad ids, then in Android Studio: **Build > Generate Signed App Bundle** (AAB) for Play. Run `npm run sync` again afterwards, before you test on your phone again: never tap a real ad in your own app, or AdMob can close your account.
 
 ```bash
@@ -65,7 +67,7 @@ In Xcode: set your team under Signing & Capabilities, then **Product > Archive**
 3. **AdMob** (admob.google.com):
    - **Android: done.** App id `ca-app-pub-6753547259209168~8994248522` is in `android/app/src/main/res/values/strings.xml`; the rewarded ad unit is in `.env.release`, which only `npm run release` reads. Publisher id: `pub-6753547259209168`.
    - **iOS: later.** Add the iOS app and a Rewarded ad unit, then put the app id in `ios/App/App/Info.plist` (`GADApplicationIdentifier`, still Google's test id) and the ad unit in `.env.release`.
-   - In **Privacy & messaging**, publish a GDPR consent message (each app in it needs the privacy policy URL `https://pirang-1256.github.io/Project-2027/privacy.html`; an app not yet on a store starts with a blank one, which blocks publishing) and an IDFA explainer. Google requires the consent message for users in Europe wherever the developer lives. The app already asks for consent on launch, but shows nothing until these messages exist.
+   - **Privacy & messaging: done.** The European regulations (GDPR) message is published; it needs the privacy policy URL `https://pirang-1256.github.io/Project-2027/privacy.html` on each app. The US state regulations message is optional. Do **not** publish the IDFA explainer: Google shows Apple's tracking prompt right after it, which would bypass the app's adults-only rule. India has no Google message; the app shows its own consent screen there (`src/screens/AdConsent.tsx`).
    - Add the full SKAdNetwork list from Google's iOS quick-start guide to `Info.plist` (only Google's own id is there now).
    - `app-ads.txt` lives in the website repository `PiRaNg-1256/PiRaNg-1256.github.io`, served at `https://pirang-1256.github.io/app-ads.txt`. Set **Website** in both store listings to `https://pirang-1256.github.io`, because AdMob looks for the file at the root of that address. It holds `google.com, pub-6753547259209168, DIRECT, f08c47fec0942fa0`.
 4. **RevenueCat** (premium purchases):
@@ -73,9 +75,9 @@ In Xcode: set your team under Signing & Capabilities, then **Product > Archive**
    - In the stores create a monthly and a yearly subscription and a one-time lifetime product. The web mock uses $2.99, $17.99 and $34.99.
    - In RevenueCat: entitlement id `premium`, attach all three products, and a current offering with the monthly, annual and lifetime packages.
    - Create three **one-time (consumable) products** for the packs: `pack_beginner`, `pack_starter`, `pack_season`. Attach them in RevenueCat too, outside any entitlement. The web mock prices them at $0.99, $4.99 and $2.99; set your real prices in the stores.
-   - Put the public SDK keys in `.env.production` (`VITE_RC_ANDROID`, `VITE_RC_IOS`). With no key the premium purchase is hidden.
+   - Put the public SDK keys in `.env.release` (`VITE_RC_ANDROID`, `VITE_RC_IOS`). With no key the premium purchase is hidden.
 5. **Privacy policy.** It is written in `docs/privacy.html`, and the app links to `https://pirang-1256.github.io/Project-2027/privacy.html`. To put it online, open the repository's **Settings › Pages** and set the source to the `main` branch, `/docs` folder. Use the same address in both store listings. The app shows the same file in **Settings › Privacy policy**, the paywall and the age step, so the web page and the app never disagree. Complaints go to kamicodex@gmail.com; use the same address as the developer email in Play Console and App Store Connect. Update the page whenever the app starts collecting something new.
-6. **Store forms.** Play Data safety: declare device ids, app interactions and diagnostics as collected and shared for advertising (AdMob). Set the target audience to 13+ so the Families policy does not apply. The age question already tags players under 13 as child-directed in AdMob and serves under-18s non-personalised ads only. Apple App Privacy: the same, plus "Used to track you" if you request tracking.
+6. **Store forms.** Play Data safety: declare device ids, app interactions and diagnostics as collected and shared for advertising (AdMob). Set the target audience to 13+ so the Families policy does not apply. The age question already tags players under 13 as child-directed in AdMob and serves under-18s non-personalised ads only (none at all in India). Apple App Privacy: the same, plus "Used to track you" if you request tracking.
 7. **Accounts.** Google Play: $25 once. Personal developer accounts must run a closed test with at least 12 testers for 14 days before production. Apple Developer Program: $99 a year.
 
 ## Other Android stores
