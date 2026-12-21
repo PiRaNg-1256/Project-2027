@@ -1,0 +1,30 @@
+name: Test APK
+# A debug APK with Google's test ads, published as the "test-apk" pre-release so it can be downloaded on a phone
+# and shared for review. Store builds are made separately with `npm run release`.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: apk, cancel-in-progress: true }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run sync
+      - run: ./gradlew assembleDebug --no-daemon
+        working-directory: android
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk project-2027-test.apk
+          gh release delete test-apk --yes --cleanup-tag || true
+          gh release create test-apk project-2027-test.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Test build" --notes "Test build of ${GITHUB_SHA::7}. Google's test ads only. Not for store upload."
