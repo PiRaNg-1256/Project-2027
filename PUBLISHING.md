@@ -38,6 +38,8 @@ npx cap open android
 
 On the phone: Settings › About phone, tap **Build number** (on Vivo, **Software version**) seven times, then turn on **USB debugging** in Developer options (Xiaomi, Vivo and Oppo also need **Install via USB**). Plug it in, allow the prompt, pick the phone in Android Studio's device list and press **Run**.
 
+No laptop needed for a quick test: every push to `main` builds a test APK (Google's test ads, `.github/workflows/apk.yml`) at https://github.com/PiRaNg-1256/Project-2027/releases/tag/test-apk. Open it on the phone, download `project-2027-test.apk` and install it; later builds install over it and keep the data.
+
 For a store upload only, build with your real ad ids, then in Android Studio: **Build > Generate Signed App Bundle** (AAB) for Play. Run `npm run sync` again afterwards, before you test on your phone again: never tap a real ad in your own app, or AdMob can close your account.
 
 ```bash
