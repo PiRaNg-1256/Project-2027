@@ -16,4 +16,6 @@ ios/App/build/
 ios/App/Pods/
 ios/DerivedData/
 *.keystore
+# test builds only: a fixed debug key lets each new test APK install over the last one
+!android/debug.keystore
 *.jks
